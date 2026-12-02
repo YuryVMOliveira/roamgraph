@@ -1,0 +1,152 @@
+package com.roamgraph;
+
+import com.roamgraph.data.SampleData;
+import com.roamgraph.engine.ParetoRouter;
+import com.roamgraph.engine.SearchOptions;
+import com.roamgraph.graph.MultimodalGraph;
+import com.roamgraph.graph.MultimodalGraphBuilder;
+import com.roamgraph.model.Itinerary;
+import com.roamgraph.model.LocationType;
+import com.roamgraph.model.TransportMode;
+import com.roamgraph.spatial.SpatialIndex;
+
+import java.util.List;
+
+/**
+ * Unit tests verifying Pareto dominance, transfer safety buffers, spatial KD-Tree queries,
+ * exploratory foreign round-trips, and gateway airport discovery. Run with {@code java -ea}.
+ */
+public final class RouterTests {
+
+    public static void main(String[] args) {
+        testSpatialRadiusSearch();
+        testBerlinMadridHackingVsDirectPareto();
+        testRejectsUnsafeSelfTransferBuffer();
+        testWroclawExploreExcludesPolandAndIncludesGroundOnly();
+        testCheapestGatewaysForMarseilleAndArica();
+        testBoundingBoxAndMapPointSearch();
+        System.out.println("ALL TESTS PASSED.");
+    }
+
+    private static void testSpatialRadiusSearch() {
+        MultimodalGraph graph = SampleData.buildSampleGraph();
+        var marseille = graph.findByCode("marseille").orElseThrow();
+        List<SpatialIndex.NearbyResult> airports = graph.spatialIndex().findWithinRadius(
+                marseille.lat(), marseille.lon(), 220.0, LocationType.AIRPORT
+        );
+        List<String> codes = airports.stream().map(r -> r.location().code()).toList();
+        assert codes.contains("MRS") : "Expected MRS within 220 km of Marseille";
+        assert codes.contains("NCE") : "Expected NCE within 220 km of Marseille";
+        assert codes.contains("MPL") : "Expected MPL within 220 km of Marseille";
+        assert !codes.contains("BER") : "BER must not be within 220 km of Marseille";
+    }
+
+    private static void testBerlinMadridHackingVsDirectPareto() {
+        MultimodalGraph graph = SampleData.buildSampleGraph();
+        ParetoRouter router = new ParetoRouter(graph);
+        SearchOptions opts = SearchOptions.builder("2026-12-05T05:00:00Z", "2026-12-05T12:00:00Z")
+                .latestArrive("2026-12-05T23:59:00Z")
+                .build();
+
+        List<Itinerary> routes = router.findBestRoutes("berlin", "madrid", opts);
+        assert routes.size() == 2 : "Expected 2 Pareto-optimal routes (cheapest multimodal + fastest direct), got " + routes.size();
+
+        Itinerary cheapest = routes.get(0);
+        Itinerary fastest = routes.get(1);
+        assert cheapest.totalCostCents() < fastest.totalCostCents() : "Cheapest must cost less than fastest";
+        assert cheapest.totalDurationMinutes() > fastest.totalDurationMinutes() : "Pareto invariant: cheaper must take longer";
+        assert cheapest.totalCostCents() == 30_000 : "Expected R$ 300.00 (30000 cents) via Prague, got " + cheapest.totalCostCents();
+        for (int i = 1; i < cheapest.legs().size(); i++) {
+            Itinerary.Leg prev = cheapest.legs().get(i - 1);
+            Itinerary.Leg next = cheapest.legs().get(i);
+            long gap = next.departEpochMin() - prev.arriveEpochMin();
+            if (next.mode() == TransportMode.FLIGHT) {
+                assert gap >= 120 : "Boarding flight transfer buffer must be >= 120 min, got " + gap;
+            } else {
+                assert gap >= 30 : "Ground transfer buffer must be >= 30 min, got " + gap;
+            }
+        }
+    }
+
+    private static void testRejectsUnsafeSelfTransferBuffer() {
+        MultimodalGraphBuilder b = new MultimodalGraphBuilder();
+        b.addLocation("cityA", "City A", "DE", 52.5, 13.4, LocationType.CITY);
+        b.addLocation("APT", "Airport X", "DE", 52.4, 13.5, LocationType.AIRPORT);
+        b.addLocation("cityB", "City B", "ES", 40.4, -3.7, LocationType.CITY);
+
+        // Bus arrives at 10:00, flight leaves at 11:00 -> only 60m buffer (< 120m required)
+        b.addEdge("cityA", "APT", "2026-12-05T08:00:00Z", "2026-12-05T10:00:00Z", 2_000, TransportMode.BUS, "Bus");
+        b.addEdge("APT", "cityB", "2026-12-05T11:00:00Z", "2026-12-05T14:00:00Z", 10_000, TransportMode.FLIGHT, "Air");
+
+        ParetoRouter router = new ParetoRouter(b.build());
+        SearchOptions opts = SearchOptions.builder("2026-12-05T07:00:00Z", "2026-12-05T12:00:00Z")
+                .minAirportTransferMinutes(120)
+                .build();
+
+        List<Itinerary> routes = router.findBestRoutes("cityA", "cityB", opts);
+        assert routes.isEmpty() : "Unsafe 60m transfer before flight must be rejected";
+    }
+
+    private static void testWroclawExploreExcludesPolandAndIncludesGroundOnly() {
+        MultimodalGraph graph = SampleData.buildSampleGraph();
+        ParetoRouter router = new ParetoRouter(graph);
+        SearchOptions outbound = SearchOptions.builder("2026-12-05T05:00:00Z", "2026-12-05T14:00:00Z")
+                .latestArrive("2026-12-05T23:59:00Z")
+                .build();
+        SearchOptions inbound = SearchOptions.builder("2026-12-09T06:00:00Z", "2026-12-10T16:00:00Z")
+                .latestArrive("2026-12-10T23:59:00Z")
+                .build();
+
+        List<ParetoRouter.RoundTripOption> options =
+                router.exploreRoundTrips("wroclaw", "PL", outbound, inbound);
+
+        assert !options.isEmpty() : "Expected foreign round-trip options from Wroclaw";
+        assert options.stream().noneMatch(o -> "PL".equals(o.destination().countryCode()))
+                : "Polish destinations must be excluded";
+        assert options.getFirst().destination().code().equals("prague")
+                : "Expected Prague ground trip to be cheapest option";
+        assert options.stream().anyMatch(o -> o.destination().code().equals("milan")
+                && o.outbound().totalCostCents() < 62_000)
+                : "Expected Milan via Katowice bus+flight hack to beat direct WRO->BGY flight";
+    }
+
+    private static void testCheapestGatewaysForMarseilleAndArica() {
+        MultimodalGraph graph = SampleData.buildSampleGraph();
+        ParetoRouter router = new ParetoRouter(graph);
+        SearchOptions opts = SearchOptions.builder("2026-12-05T05:00:00Z", "2026-12-05T12:00:00Z")
+                .latestArrive("2026-12-05T23:59:00Z")
+                .build();
+
+        List<ParetoRouter.GatewayOption> mrsGateways =
+                router.findCheapestGateways("berlin", "marseille", 220.0, opts);
+        assert !mrsGateways.isEmpty();
+        assert mrsGateways.getFirst().gatewayAirport().code().equals("NCE")
+                : "Expected NCE (Nice) + bus to be cheapest gateway to Marseille";
+
+        List<ParetoRouter.GatewayOption> aricaGateways =
+                router.findCheapestGateways("santiago", "arica", 260.0, opts);
+        assert !aricaGateways.isEmpty();
+        assert aricaGateways.getFirst().gatewayAirport().code().equals("IQQ")
+                : "Expected IQQ (Iquique) + bus to be cheapest gateway to Arica";
+    }
+
+    private static void testBoundingBoxAndMapPointSearch() {
+        MultimodalGraph graph = SampleData.buildSampleGraph();
+        ParetoRouter router = new ParetoRouter(graph);
+        SearchOptions opts = SearchOptions.builder("2026-12-05T05:00:00Z", "2026-12-05T12:00:00Z")
+                .latestArrive("2026-12-05T23:59:00Z")
+                .build();
+
+        // Box around Southern France (Montpellier, Marseille, Nice)
+        List<Itinerary> boxRoutes = router.exploreInBoundingBox("berlin", 42.8, 44.2, 3.5, 7.6, opts);
+        assert !boxRoutes.isEmpty() : "Expected reachable destinations inside Southern France box";
+        assert boxRoutes.stream().anyMatch(it -> it.destination().code().equals("NCE"))
+                : "Expected NCE inside Southern France bounding box";
+
+        // Arbitrary point near Marseille (43.30, 5.37)
+        List<ParetoRouter.GatewayOption> nearPoint =
+                router.findCheapestAirportsNearPoint("berlin", 43.30, 5.37, 220.0, opts);
+        assert !nearPoint.isEmpty() && nearPoint.getFirst().gatewayAirport().code().equals("NCE")
+                : "Expected NCE to be cheapest airport near Marseille coordinates";
+    }
+}

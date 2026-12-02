@@ -1,0 +1,594 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Bus,
+  Compass,
+  MapPin,
+  Plane,
+  Radar,
+  Route,
+  SlidersHorizontal,
+  Train,
+} from "lucide-react";
+import TravelMap from "@/components/TravelMap";
+import {
+  exploreRoundTrips,
+  getHealth,
+  getLocations,
+  searchGateways,
+  searchRegion,
+  searchRoutes,
+} from "@/lib/api";
+import type {
+  GatewayOption,
+  Itinerary,
+  LocationNode,
+  MapBounds,
+  RoundTripOption,
+} from "@/types/roamgraph";
+
+type SearchMode = "point" | "explore" | "gateway" | "region";
+
+function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${h}h${String(m).padStart(2, "0")}m`;
+}
+
+function ModeBadge({ mode }: { mode: string }) {
+  if (mode === "FLIGHT") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+        <Plane className="h-3 w-3" /> VOO
+      </span>
+    );
+  }
+  if (mode === "TRAIN") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-purple-300">
+        <Train className="h-3 w-3" /> TREM
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+      <Bus className="h-3 w-3" /> {mode === "BUS" ? "ÔNIBUS" : "TRANSFER"}
+    </span>
+  );
+}
+
+export default function HomePage() {
+  const [locations, setLocations] = useState<LocationNode[]>([]);
+  const [health, setHealth] = useState<{ nodes: number; edges: number } | null>(
+    null
+  );
+  const [mode, setMode] = useState<SearchMode>("point");
+  const [origin, setOrigin] = useState("berlin");
+  const [dest, setDest] = useState("madrid");
+  const [excludeCountry, setExcludeCountry] = useState("PL");
+  const [targetCity, setTargetCity] = useState("marseille");
+  const [radiusKm, setRadiusKm] = useState(220);
+  const [maxGroundMinutes, setMaxGroundMinutes] = useState(480);
+  const [minAirportBufferMinutes, setMinAirportBufferMinutes] = useState(120);
+
+  const [clickedPoint, setClickedPoint] = useState<{
+    lat: number;
+    lon: number;
+  } | null>(null);
+  const [currentBounds, setCurrentBounds] = useState<MapBounds | null>(null);
+
+  const [pointRoutes, setPointRoutes] = useState<Itinerary[]>([]);
+  const [exploreOptions, setExploreOptions] = useState<RoundTripOption[]>([]);
+  const [gatewayOptions, setGatewayOptions] = useState<GatewayOption[]>([]);
+  const [regionRoutes, setRegionRoutes] = useState<Itinerary[]>([]);
+  const [activeItinerary, setActiveItinerary] = useState<Itinerary | null>(
+    null
+  );
+
+  const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const cities = useMemo(
+    () => locations.filter((l) => l.type === "CITY"),
+    [locations]
+  );
+
+  useEffect(() => {
+    Promise.all([getHealth(), getLocations()])
+      .then(([h, locs]) => {
+        setHealth({ nodes: h.nodes, edges: h.edges });
+        setLocations(locs);
+      })
+      .catch((e) => {
+        setError(
+          `Não foi possível conectar à API Java em localhost:8080 (${e.message}).`
+        );
+      });
+  }, []);
+
+  const runSearch = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      if (mode === "point") {
+        const res = await searchRoutes({
+          origin,
+          dest,
+          maxGroundMinutes,
+          minAirportBufferMinutes,
+        });
+        setPointRoutes(res.routes);
+        setActiveItinerary(res.routes[0] ?? null);
+        setLatencyMs(res.latencyMs);
+      } else if (mode === "explore") {
+        const res = await exploreRoundTrips({
+          origin,
+          excludeCountry,
+          maxGroundMinutes,
+          minAirportBufferMinutes,
+        });
+        setExploreOptions(res.options);
+        setActiveItinerary(res.options[0]?.outbound ?? null);
+        setLatencyMs(res.latencyMs);
+      } else if (mode === "gateway") {
+        const res = await searchGateways({
+          origin,
+          target: clickedPoint ? undefined : targetCity,
+          lat: clickedPoint?.lat,
+          lon: clickedPoint?.lon,
+          radiusKm,
+          maxGroundMinutes,
+          minAirportBufferMinutes,
+        });
+        setGatewayOptions(res.gateways);
+        setActiveItinerary(res.gateways[0]?.fullItinerary ?? null);
+        setLatencyMs(res.latencyMs);
+      } else if (mode === "region" && currentBounds) {
+        const res = await searchRegion({
+          origin,
+          bounds: currentBounds,
+          maxGroundMinutes,
+          minAirportBufferMinutes,
+        });
+        setRegionRoutes(res.routes);
+        setActiveItinerary(res.routes[0] ?? null);
+        setLatencyMs(res.latencyMs);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro na busca");
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    mode,
+    origin,
+    dest,
+    excludeCountry,
+    targetCity,
+    clickedPoint,
+    radiusKm,
+    currentBounds,
+    maxGroundMinutes,
+    minAirportBufferMinutes,
+  ]);
+
+  useEffect(() => {
+    if (locations.length > 0 && mode !== "region") {
+      runSearch();
+    }
+  }, [locations.length, mode, origin, dest, targetCity, excludeCountry, runSearch]);
+
+  const gatewayCenter = useMemo(() => {
+    if (mode !== "gateway") return null;
+    if (clickedPoint) {
+      return { lat: clickedPoint.lat, lon: clickedPoint.lon, radiusKm };
+    }
+    const loc = locations.find((l) => l.code === targetCity);
+    return loc ? { lat: loc.lat, lon: loc.lon, radiusKm } : null;
+  }, [mode, clickedPoint, locations, targetCity, radiusKm]);
+
+  const applyPreset = (preset: "berlin-madrid" | "wroclaw-dec" | "marseille" | "arica") => {
+    setClickedPoint(null);
+    if (preset === "berlin-madrid") {
+      setMode("point");
+      setOrigin("berlin");
+      setDest("madrid");
+    } else if (preset === "wroclaw-dec") {
+      setMode("explore");
+      setOrigin("wroclaw");
+      setExcludeCountry("PL");
+    } else if (preset === "marseille") {
+      setMode("gateway");
+      setOrigin("berlin");
+      setTargetCity("marseille");
+      setRadiusKm(220);
+    } else if (preset === "arica") {
+      setMode("gateway");
+      setOrigin("santiago");
+      setTargetCity("arica");
+      setRadiusKm(260);
+    }
+  };
+
+  return (
+    <div className="flex h-screen w-screen bg-slate-950 text-slate-100">
+      {/* Left Control & Results Panel */}
+      <aside className="flex h-full w-[420px] shrink-0 flex-col border-r border-slate-800 bg-slate-950/95">
+        <header className="border-b border-slate-800 px-5 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-lg font-bold tracking-tight text-white">
+                RoamGraph
+              </h1>
+              <p className="text-xs text-slate-400">
+                Otimizador Multimodal (Voos + Ônibus + Trens)
+              </p>
+            </div>
+            {health && (
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+                {health.nodes} nós · {health.edges} arestas
+              </span>
+            )}
+          </div>
+
+          {/* Quick Scenario Presets */}
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <button
+              onClick={() => applyPreset("berlin-madrid")}
+              className="rounded-md bg-slate-800/80 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+            >
+              Berlim → Madri
+            </button>
+            <button
+              onClick={() => applyPreset("wroclaw-dec")}
+              className="rounded-md bg-slate-800/80 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+            >
+              Wrocław (5-10 Dez)
+            </button>
+            <button
+              onClick={() => applyPreset("marseille")}
+              className="rounded-md bg-slate-800/80 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+            >
+              Aeroportos Marselha
+            </button>
+            <button
+              onClick={() => applyPreset("arica")}
+              className="rounded-md bg-slate-800/80 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+            >
+              Aeroportos Arica
+            </button>
+          </div>
+        </header>
+
+        {/* Mode Tabs */}
+        <div className="grid grid-cols-4 border-b border-slate-800 text-xs font-medium">
+          {(
+            [
+              { id: "point", label: "A → B", icon: Route },
+              { id: "explore", label: "Explorar", icon: Compass },
+              { id: "gateway", label: "Aeroportos", icon: Radar },
+              { id: "region", label: "Mapa", icon: MapPin },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setMode(tab.id)}
+                className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 transition ${
+                  active
+                    ? "border-sky-400 bg-slate-900/80 text-sky-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search Form */}
+        <div className="space-y-3 border-b border-slate-800 px-5 py-4 text-xs">
+          <div>
+            <label className="mb-1 block text-slate-400">Origem</label>
+            <select
+              value={origin}
+              onChange={(e) => setOrigin(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
+            >
+              {cities.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name} ({c.countryCode})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {mode === "point" && (
+            <div>
+              <label className="mb-1 block text-slate-400">Destino</label>
+              <select
+                value={dest}
+                onChange={(e) => setDest(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
+              >
+                {cities.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name} ({c.countryCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {mode === "explore" && (
+            <div>
+              <label className="mb-1 block text-slate-400">
+                Excluir país (ex: PL)
+              </label>
+              <input
+                value={excludeCountry}
+                onChange={(e) => setExcludeCountry(e.target.value.toUpperCase())}
+                maxLength={2}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
+              />
+            </div>
+          )}
+
+          {mode === "gateway" && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-slate-400">
+                    Cidade alvo
+                  </label>
+                  <select
+                    value={targetCity}
+                    onChange={(e) => {
+                      setClickedPoint(null);
+                      setTargetCity(e.target.value);
+                    }}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-slate-100"
+                  >
+                    {cities.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-slate-400">
+                    Raio ({radiusKm} km)
+                  </label>
+                  <input
+                    type="range"
+                    min={50}
+                    max={400}
+                    step={10}
+                    value={radiusKm}
+                    onChange={(e) => setRadiusKm(Number(e.target.value))}
+                    className="mt-2 w-full accent-amber-400"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-amber-300/90">
+                Dica: clique em qualquer lugar do mapa para buscar os aeroportos
+                mais baratos ao redor desse ponto.
+              </p>
+            </div>
+          )}
+
+          {mode === "region" && (
+            <p className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-[11px] text-sky-200">
+              Navegue/dê zoom no mapa até a região desejada e clique abaixo para
+              buscar os destinos mais baratos dentro da área visível.
+            </p>
+          )}
+
+          {/* Algorithmic constraints */}
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label className="mb-1 flex items-center gap-1 text-slate-400">
+                <SlidersHorizontal className="h-3 w-3" /> Máx. terra (h)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={16}
+                value={Math.round(maxGroundMinutes / 60)}
+                onChange={(e) =>
+                  setMaxGroundMinutes(Math.max(60, Number(e.target.value) * 60))
+                }
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-slate-400">
+                Folga voo (min)
+              </label>
+              <input
+                type="number"
+                min={30}
+                max={360}
+                step={15}
+                value={minAirportBufferMinutes}
+                onChange={(e) =>
+                  setMinAirportBufferMinutes(Number(e.target.value))
+                }
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+              />
+            </div>
+          </div>
+
+          <button
+            onClick={runSearch}
+            disabled={loading}
+            className="w-full rounded-lg bg-sky-500 py-2 font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+          >
+            {loading
+              ? "Otimizando grafo..."
+              : mode === "region"
+              ? "Buscar na área visível do mapa"
+              : "Otimizar rotas"}
+          </button>
+
+          {latencyMs !== null && (
+            <div className="text-right text-[11px] text-slate-400">
+              Motor Pareto Java: <span className="text-emerald-400">{latencyMs.toFixed(2)} ms</span>
+            </div>
+          )}
+          {error && (
+            <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-[11px] text-red-300">
+              {error}
+            </div>
+          )}
+        </div>
+
+        {/* Results Feed */}
+        <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
+          {mode === "point" &&
+            pointRoutes.map((it, idx) => (
+              <ItineraryCard
+                key={idx}
+                title={idx === 0 ? "Mais barata (Pareto)" : `Opção ${idx + 1}`}
+                itinerary={it}
+                selected={activeItinerary === it}
+                onSelect={() => setActiveItinerary(it)}
+              />
+            ))}
+
+          {mode === "explore" &&
+            exploreOptions.map((opt) => (
+              <div
+                key={opt.destination.code}
+                onClick={() => setActiveItinerary(opt.outbound)}
+                className={`cursor-pointer rounded-xl border p-3 transition ${
+                  activeItinerary === opt.outbound
+                    ? "border-emerald-400 bg-slate-900"
+                    : "border-slate-800 bg-slate-900/50 hover:border-slate-700"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-white">
+                    {opt.destination.name} ({opt.destination.countryCode})
+                  </span>
+                  <span className="text-sm font-bold text-emerald-400">
+                    R$ {opt.totalCostBrl.toFixed(2)}
+                  </span>
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400">
+                  Ida: R$ {opt.outbound.totalCostBrl.toFixed(2)} (
+                  {formatDuration(opt.outbound.totalDurationMinutes)}) · Volta: R${" "}
+                  {opt.inbound.totalCostBrl.toFixed(2)}
+                </div>
+              </div>
+            ))}
+
+          {mode === "gateway" &&
+            gatewayOptions.map((gw) => (
+              <ItineraryCard
+                key={gw.gatewayAirport.code}
+                title={`${gw.gatewayAirport.code} · ${gw.gatewayAirport.name} (${gw.airportToTargetKm.toFixed(0)} km)`}
+                itinerary={gw.fullItinerary}
+                selected={activeItinerary === gw.fullItinerary}
+                onSelect={() => setActiveItinerary(gw.fullItinerary)}
+              />
+            ))}
+
+          {mode === "region" &&
+            regionRoutes.map((it) => (
+              <ItineraryCard
+                key={it.destination.code}
+                title={`${it.destination.name} (${it.destination.code})`}
+                itinerary={it}
+                selected={activeItinerary === it}
+                onSelect={() => setActiveItinerary(it)}
+              />
+            ))}
+        </div>
+      </aside>
+
+      {/* Right Interactive Map */}
+      <main className="h-full flex-1">
+        <TravelMap
+          locations={locations}
+          activeItinerary={activeItinerary}
+          exploreOptions={exploreOptions}
+          gatewayOptions={gatewayOptions}
+          regionRoutes={regionRoutes}
+          gatewayCenter={gatewayCenter}
+          mode={mode}
+          onMapClickPoint={(lat, lon) => {
+            setClickedPoint({ lat, lon });
+          }}
+          onSelectExploreOption={(opt) => setActiveItinerary(opt.outbound)}
+          onSelectGatewayOption={(gw) => setActiveItinerary(gw.fullItinerary)}
+          onSelectRegionRoute={(it) => setActiveItinerary(it)}
+          onBoundsChange={setCurrentBounds}
+        />
+      </main>
+    </div>
+  );
+}
+
+function ItineraryCard({
+  title,
+  itinerary,
+  selected,
+  onSelect,
+}: {
+  title: string;
+  itinerary: Itinerary;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <div
+      onClick={onSelect}
+      className={`cursor-pointer rounded-xl border p-3 transition ${
+        selected
+          ? "border-sky-400 bg-slate-900"
+          : "border-slate-800 bg-slate-900/50 hover:border-slate-700"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="text-xs font-semibold text-slate-200">{title}</div>
+          <div className="text-[11px] text-slate-400">
+            Duração: {formatDuration(itinerary.totalDurationMinutes)} ·{" "}
+            {itinerary.flightLegsCount} voo(s)
+            {itinerary.minTransferBufferMinutes > 0 &&
+              ` · Folga mín: ${itinerary.minTransferBufferMinutes}m`}
+          </div>
+        </div>
+        <div className="text-sm font-bold text-emerald-400">
+          R$ {itinerary.totalCostBrl.toFixed(2)}
+        </div>
+      </div>
+
+      <div className="mt-2.5 space-y-1.5 border-t border-slate-800 pt-2">
+        {itinerary.legs.map((leg, i) => (
+          <div
+            key={i}
+            className="flex items-center justify-between gap-2 text-[11px]"
+          >
+            <div className="flex items-center gap-1.5 truncate text-slate-300">
+              <ModeBadge mode={leg.mode} />
+              <span className="truncate">
+                {leg.from.code} → {leg.to.code} ({leg.carrier})
+              </span>
+            </div>
+            <span className="shrink-0 text-slate-400">
+              R$ {leg.costBrl.toFixed(0)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
