@@ -70,6 +70,7 @@ frontend/
 | `GET /api/gateways` | Aeroportos alternativos por cidade ou coordenada |
 | `GET /api/region` | Destinos dentro de um bounding box |
 | `GET /api/providers` | Catálogo de addons e estado de configuração |
+| `GET /api/providers/amadeus/search` | Ofertas normalizadas de voo da Amadeus |
 
 Parâmetros compartilhados de data:
 
@@ -92,7 +93,17 @@ Os providers disponíveis são descobertos em `/api/providers`. Esta base inclui
 
 - `sample`: sempre disponível, com dados demonstrativos.
 - `csv`: ativo quando `ROAMGRAPH_DATA_DIR` contém `locations.csv` e `edges.csv`.
-- `amadeus`: preparado para voos; exige `AMADEUS_CLIENT_ID` e `AMADEUS_CLIENT_SECRET`.
+- `amadeus`: adapter preparado para voos; exige `AMADEUS_CLIENT_ID` e `AMADEUS_CLIENT_SECRET`. Opcionalmente, `AMADEUS_BASE_URL` permite apontar para outro ambiente da API.
+
+Exemplo:
+
+```powershell
+$env:AMADEUS_CLIENT_ID="seu-client-id"
+$env:AMADEUS_CLIENT_SECRET="seu-client-secret"
+java -cp out com.roamgraph.api.RoamGraphServer 8080
+
+Invoke-RestMethod "http://localhost:8080/api/providers/amadeus/search?origin=BER&destination=MAD&departureDate=2026-12-05"
+```
 - `flixbus`: reservado para integração comercial; exige `FLIXBUS_API_KEY`.
 - `gtfs`: preparado para feeds locais; exige `GTFS_DATA_DIR`.
 

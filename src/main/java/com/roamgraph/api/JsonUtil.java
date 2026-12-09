@@ -4,6 +4,7 @@ import com.roamgraph.engine.ParetoRouter;
 import com.roamgraph.model.Itinerary;
 import com.roamgraph.model.Location;
 import com.roamgraph.providers.ProviderStatus;
+import com.roamgraph.providers.AmadeusFlightProvider;
 
 import java.util.List;
 import java.util.Locale;
@@ -123,6 +124,24 @@ public final class JsonUtil {
             sb.append(String.format(Locale.US, "\"totalCostBrl\":%.2f,", opt.totalCostBrl()));
             sb.append("\"outbound\":").append(itineraryToJson(opt.outbound())).append(',');
             sb.append("\"inbound\":").append(itineraryToJson(opt.inbound()));
+            sb.append('}');
+        }
+        return sb.append(']').toString();
+    }
+
+    public static String amadeusOffersToJson(List<AmadeusFlightProvider.FlightOffer> offers) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < offers.size(); i++) {
+            if (i > 0) sb.append(',');
+            var offer = offers.get(i);
+            sb.append('{');
+            sb.append("\"origin\":").append(escape(offer.origin())).append(',');
+            sb.append("\"destination\":").append(escape(offer.destination())).append(',');
+            sb.append("\"departIsoUtc\":").append(escape(offer.departIsoUtc())).append(',');
+            sb.append("\"arriveIsoUtc\":").append(escape(offer.arriveIsoUtc())).append(',');
+            sb.append("\"costCents\":").append(offer.costCents()).append(',');
+            sb.append("\"currency\":").append(escape(offer.currency())).append(',');
+            sb.append("\"carrier\":").append(escape(offer.carrier()));
             sb.append('}');
         }
         return sb.append(']').toString();

@@ -8,7 +8,9 @@ import com.roamgraph.model.Itinerary;
 import com.roamgraph.model.Location;
 import com.roamgraph.model.TransportMode;
 import com.roamgraph.providers.ProviderRegistry;
+import com.roamgraph.providers.TravelDataProvider;
 import com.roamgraph.providers.ProviderStatus;
+import com.roamgraph.providers.AmadeusFlightProvider;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -74,6 +76,20 @@ public final class RoamGraphServer {
 
         server.createContext("/api/providers", ex -> handle(ex, () ->
                 JsonUtil.providersToJson(providers.statuses())));
+
+        server.createContext("/api/providers/amadeus/search", ex -> handle(ex, () -> {
+            Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
+            String origin = requireParam(q, "origin");
+            String destination = requireParam(q, "destination");
+            String departureDate = requireParam(q, "departureDate");
+            TravelDataProvider provider = providers.provider("amadeus");
+            if (!(provider instanceof AmadeusFlightProvider amadeus) || !amadeus.enabled()) {
+                throw new IllegalArgumentException("Amadeus addon is not configured");
+            }
+            List<AmadeusFlightProvider.FlightOffer> offers =
+                    amadeus.search(origin, destination, departureDate);
+            return JsonUtil.amadeusOffersToJson(offers);
+        }));
 
         server.createContext("/api/locations", ex -> handle(ex, () -> {
             List<Location> all = new ArrayList<>(graph.nodeCount());

@@ -28,12 +28,7 @@ public final class ProviderRegistry {
                 csvConfigured()
         ));
 
-        register(new StaticProvider(
-                "amadeus", "Amadeus Voos", "API de voos; requer AMADEUS_CLIENT_ID e AMADEUS_CLIENT_SECRET.",
-                Set.of(TransportMode.FLIGHT),
-                envPresent("AMADEUS_CLIENT_ID") && envPresent("AMADEUS_CLIENT_SECRET"),
-                envPresent("AMADEUS_CLIENT_ID") && envPresent("AMADEUS_CLIENT_SECRET")
-        ));
+        register(new AmadeusFlightProvider());
 
         register(new StaticProvider(
                 "flixbus", "FlixBus", "Integração terrestre reservada a um contrato/API comercial; requer FLIXBUS_API_KEY.",
@@ -56,6 +51,10 @@ public final class ProviderRegistry {
 
     public List<ProviderStatus> statuses() {
         return providers.values().stream().map(TravelDataProvider::status).toList();
+    }
+
+    public TravelDataProvider provider(String id) {
+        return providers.get(id);
     }
 
     public ProviderStatus status(String id) {

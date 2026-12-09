@@ -22,6 +22,7 @@ import java.net.http.HttpResponse;
 
 import com.roamgraph.data.CsvGraphLoader;
 import com.roamgraph.api.RoamGraphServer;
+import com.roamgraph.providers.AmadeusFlightProvider;
 
 /**
  * Unit tests verifying Pareto dominance, transfer safety buffers, spatial KD-Tree queries,
@@ -39,6 +40,7 @@ public final class RouterTests {
         testBusOnlyFilterAndCheapestPreference();
         try {
             testCsvGraphLoader();
+            testAmadeusOfferParser();
             testHttpApi();
         } catch (IOException | InterruptedException e) {
             throw new AssertionError("CSV loader test failed", e);
@@ -220,6 +222,18 @@ public final class RouterTests {
             throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url)).GET().build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static void testAmadeusOfferParser() {
+        String json = """
+                {"data":[{"itineraries":[{"segments":[{"departure":{"iataCode":"BER","at":"2026-12-05T10:00:00"},"arrival":{"iataCode":"MAD","at":"2026-12-05T13:05:00"},"carrierCode":"IB","number":"123"}]}],"price":{"total":"955.50","currency":"BRL"}}]}
+                """;
+        var offers = AmadeusFlightProvider.parseOffers(json);
+        assert offers.size() == 1 : "Amadeus fixture must produce 1 flight offer";
+        assert offers.getFirst().origin().equals("BER") : "Expected BER origin";
+        assert offers.getFirst().destination().equals("MAD") : "Expected MAD destination";
+        assert offers.getFirst().carrier().equals("IB") : "Expected IB carrier";
+        assert offers.getFirst().costCents() == 95_550 : "Expected 955.50 BRL in cents";
     }
 
     private static void testCsvGraphLoader() throws IOException {
