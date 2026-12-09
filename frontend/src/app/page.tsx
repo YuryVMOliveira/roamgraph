@@ -283,9 +283,9 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-slate-950 text-slate-100">
+    <div className="flex h-[100dvh] w-screen flex-col bg-slate-950 text-slate-100 md:flex-row">
       {/* Left Control & Results Panel */}
-      <aside className="flex h-full w-[420px] shrink-0 flex-col border-r border-slate-800 bg-slate-950/95">
+      <aside className="flex h-[58dvh] w-full shrink-0 flex-col border-b border-slate-800 bg-slate-950/95 md:h-full md:w-[420px] md:border-r md:border-b-0">
         <header className="border-b border-slate-800 px-5 py-4">
           <div className="flex items-center justify-between">
             <div>
@@ -686,7 +686,7 @@ export default function HomePage() {
       </aside>
 
       {/* Right Interactive Map */}
-      <main className="h-full flex-1">
+      <main className="h-[42dvh] min-h-[280px] flex-1 md:h-full md:min-h-0">
         <TravelMap
           locations={locations}
           activeItinerary={activeItinerary}

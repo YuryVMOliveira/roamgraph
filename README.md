@@ -30,6 +30,7 @@ O **RoamGraph** modela transporte aéreo e terrestre em um único **grafo multim
 - Presets dos cenários Berlin -> Madrid, Wroclaw, Marseille e Arica.
 - Busca interativa no mapa e seleção de aeroportos próximos por clique.
 - O mapa preserva zoom e posição durante buscas por região; o ajuste automático só ocorre ao selecionar uma rota.
+- Layout responsivo: painel acima do mapa em celulares e painel lateral em desktops.
 - Cancelamento de consultas obsoletas e debounce das buscas automáticas no frontend.
 - Medição da latência efetiva do motor Java em cada resposta.
 
