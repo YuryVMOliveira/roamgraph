@@ -238,6 +238,11 @@ public final class RouterTests {
                 + "/api/search?origin=wroclaw&dest=prague&providers=unknown");
         assert unknownProvider.statusCode() == 400 : "Unknown provider id must return 400";
 
+        HttpResponse<String> amadeusDisabled = get(client, base
+                + "/api/search?origin=berlin&dest=madrid&providers=amadeus");
+        assert amadeusDisabled.statusCode() == 200
+                : "Disabled Amadeus addon must not break the normal search";
+
         app.stop();
         serverThread.join(1000);
     }

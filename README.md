@@ -99,7 +99,7 @@ Os providers disponíveis são descobertos em `/api/providers`. Esta base inclui
 
 - `sample`: sempre disponível, com dados demonstrativos.
 - `csv`: ativo quando `ROAMGRAPH_DATA_DIR` contém `locations.csv` e `edges.csv`.
-- `amadeus`: adapter preparado para voos; exige `AMADEUS_CLIENT_ID` e `AMADEUS_CLIENT_SECRET`. Opcionalmente, `AMADEUS_BASE_URL` permite apontar para outro ambiente da API.
+- `amadeus`: adapter preparado para voos; exige `AMADEUS_CLIENT_ID` e `AMADEUS_CLIENT_SECRET`. Opcionalmente, `AMADEUS_BASE_URL` permite apontar para outro ambiente da API. Quando ativo e selecionado em uma busca ponto-a-ponto, ofertas diretas são normalizadas e incluídas no resultado junto ao grafo multimodal existente.
 
 Exemplo:
 

@@ -148,7 +148,8 @@ public final class RoamGraphServer {
                 return cached.get();
             }
             long t0 = System.nanoTime();
-            List<Itinerary> routes = router.findBestRoutes(origin, dest, opts);
+            List<Itinerary> routes = new ArrayList<>(router.findBestRoutes(origin, dest, opts));
+            routes.addAll(searchAmadeusOffers(q, origin, dest));
             double ms = (System.nanoTime() - t0) / 1_000_000.0;
             String body = String.format(Locale.US, "{\"latencyMs\":%.3f,\"routes\":%s}",
                     ms, JsonUtil.itinerariesToJson(routes));
@@ -225,6 +226,62 @@ public final class RoamGraphServer {
         server.start();
         System.out.printf("RoamGraph REST API listening on http://localhost:%d (%d nodes, %d edges)%n",
                 port, graph.nodeCount(), graph.edgeCount());
+    }
+
+    private List<Itinerary> searchAmadeusOffers(Map<String, String> q, String originCode, String destCode) {
+        Set<String> selected = parseProviders(q);
+        if (!selected.contains("amadeus")) return List.of();
+
+        TravelDataProvider provider = providers.provider("amadeus");
+        if (!(provider instanceof AmadeusFlightProvider amadeus) || !amadeus.enabled()) return List.of();
+
+        String originIata = resolveIata(originCode);
+        String destIata = resolveIata(destCode);
+        if (originIata == null || destIata == null) return List.of();
+
+        String departureDate = q.getOrDefault("departStart", DEFAULT_OUT_START).substring(0, 10);
+        try {
+            List<AmadeusFlightProvider.FlightOffer> offers =
+                    amadeus.search(originIata, destIata, departureDate);
+            List<Itinerary> itineraries = new ArrayList<>();
+            for (AmadeusFlightProvider.FlightOffer offer : offers) {
+                var from = graph.findByCode(offer.origin()).orElse(null);
+                var to = graph.findByCode(offer.destination()).orElse(null);
+                if (from == null || to == null) continue;
+
+                long depart = Instant.parse(offer.departIsoUtc()).getEpochSecond() / 60L;
+                long arrive = Instant.parse(offer.arriveIsoUtc()).getEpochSecond() / 60L;
+                Itinerary.Leg leg = new Itinerary.Leg(
+                        from, to, TransportMode.FLIGHT, offer.carrier(),
+                        depart, arrive, offer.costCents()
+                );
+                itineraries.add(new Itinerary(
+                        List.of(leg), offer.costCents(), arrive - depart,
+                        depart, arrive, 1, 0L, 0L
+                ));
+            }
+            return itineraries;
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    private String resolveIata(String code) {
+        if (graph.findByCode(code).filter(location -> location.type() == com.roamgraph.model.LocationType.AIRPORT).isPresent()) {
+            return code.toUpperCase();
+        }
+        return switch (code.toLowerCase()) {
+            case "wroclaw" -> "WRO";
+            case "katowice" -> "KTW";
+            case "berlin" -> "BER";
+            case "prague" -> "PRG";
+            case "madrid" -> "MAD";
+            case "milan" -> "BGY";
+            case "marseille" -> "MRS";
+            case "santiago" -> "SCL";
+            case "arica" -> "ARI";
+            default -> null;
+        };
     }
 
     public void stop() {
