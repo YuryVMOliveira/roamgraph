@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.concurrent.Executors;
+import java.time.Duration;
 
 /**
  * Lightweight JDK 21 REST API server exposing the RoamGraph engine to the interactive map frontend.
@@ -48,6 +49,7 @@ public final class RoamGraphServer {
     private final MultimodalGraph graph;
     private final ParetoRouter router;
     private final ProviderRegistry providers;
+    private final ResponseCache searchCache;
     private HttpServer server;
 
     public RoamGraphServer(MultimodalGraph graph) {
@@ -58,6 +60,7 @@ public final class RoamGraphServer {
         this.graph = graph;
         this.router = new ParetoRouter(graph);
         this.providers = providers;
+        this.searchCache = new ResponseCache(Duration.ofMinutes(5), 500);
     }
 
     public static void main(String[] args) throws IOException {
@@ -75,6 +78,13 @@ public final class RoamGraphServer {
         server.createContext("/api/health", ex -> handle(ex, () ->
                 String.format(Locale.US, "{\"status\":\"ok\",\"nodes\":%d,\"edges\":%d}",
                         graph.nodeCount(), graph.edgeCount())));
+
+        server.createContext("/api/cache/stats", ex -> handle(ex, () -> {
+            ResponseCache.Stats stats = searchCache.stats();
+            return String.format(Locale.US,
+                    "{\"hits\":%d,\"misses\":%d,\"size\":%d}",
+                    stats.hits(), stats.misses(), stats.size());
+        }));
 
         server.createContext("/api/providers", ex -> handle(ex, () ->
                 JsonUtil.providersToJson(providers.statuses())));
@@ -124,11 +134,18 @@ public final class RoamGraphServer {
             String origin = requireParam(q, "origin");
             String dest = requireParam(q, "dest");
             SearchOptions opts = buildOutboundOptions(q);
+            String cacheKey = "search:" + ex.getRequestURI().getRawQuery();
+            var cached = searchCache.get(cacheKey);
+            if (cached.isPresent()) {
+                return cached.get();
+            }
             long t0 = System.nanoTime();
             List<Itinerary> routes = router.findBestRoutes(origin, dest, opts);
             double ms = (System.nanoTime() - t0) / 1_000_000.0;
-            return String.format(Locale.US, "{\"latencyMs\":%.3f,\"routes\":%s}",
+            String body = String.format(Locale.US, "{\"latencyMs\":%.3f,\"routes\":%s}",
                     ms, JsonUtil.itinerariesToJson(routes));
+            searchCache.put(cacheKey, body);
+            return body;
         }));
 
         server.createContext("/api/explore", ex -> handle(ex, () -> {
@@ -137,12 +154,17 @@ public final class RoamGraphServer {
             String excludeCountry = q.get("excludeCountry");
             SearchOptions outOpts = buildOutboundOptions(q);
             SearchOptions inOpts = buildInboundOptions(q);
+            String cacheKey = "explore:" + ex.getRequestURI().getRawQuery();
+            var cached = searchCache.get(cacheKey);
+            if (cached.isPresent()) return cached.get();
             long t0 = System.nanoTime();
             List<ParetoRouter.RoundTripOption> options =
                     router.exploreRoundTrips(origin, excludeCountry, outOpts, inOpts);
             double ms = (System.nanoTime() - t0) / 1_000_000.0;
-            return String.format(Locale.US, "{\"latencyMs\":%.3f,\"options\":%s}",
+            String body = String.format(Locale.US, "{\"latencyMs\":%.3f,\"options\":%s}",
                     ms, JsonUtil.roundTripsToJson(options));
+            searchCache.put(cacheKey, body);
+            return body;
         }));
 
         server.createContext("/api/gateways", ex -> handle(ex, () -> {
@@ -150,6 +172,9 @@ public final class RoamGraphServer {
             String origin = requireParam(q, "origin");
             double radiusKm = parseDoubleBound(q, "radiusKm", 250.0, 50.0, 400.0);
             SearchOptions opts = buildOutboundOptions(q);
+            String cacheKey = "gateways:" + ex.getRequestURI().getRawQuery();
+            var cached = searchCache.get(cacheKey);
+            if (cached.isPresent()) return cached.get();
             long t0 = System.nanoTime();
             List<ParetoRouter.GatewayOption> gateways;
             if (q.containsKey("target")) {
@@ -160,8 +185,10 @@ public final class RoamGraphServer {
                 gateways = router.findCheapestAirportsNearPoint(origin, lat, lon, radiusKm, opts);
             }
             double ms = (System.nanoTime() - t0) / 1_000_000.0;
-            return String.format(Locale.US, "{\"latencyMs\":%.3f,\"gateways\":%s}",
+            String body = String.format(Locale.US, "{\"latencyMs\":%.3f,\"gateways\":%s}",
                     ms, JsonUtil.gatewaysToJson(gateways));
+            searchCache.put(cacheKey, body);
+            return body;
         }));
 
         server.createContext("/api/region", ex -> handle(ex, () -> {
@@ -175,11 +202,16 @@ public final class RoamGraphServer {
                 throw new IllegalArgumentException("Invalid bounding box: minimum coordinates must be lower than maximum coordinates");
             }
             SearchOptions opts = buildOutboundOptions(q);
+            String cacheKey = "region:" + ex.getRequestURI().getRawQuery();
+            var cached = searchCache.get(cacheKey);
+            if (cached.isPresent()) return cached.get();
             long t0 = System.nanoTime();
             List<Itinerary> routes = router.exploreInBoundingBox(origin, minLat, maxLat, minLon, maxLon, opts);
             double ms = (System.nanoTime() - t0) / 1_000_000.0;
-            return String.format(Locale.US, "{\"latencyMs\":%.3f,\"routes\":%s}",
+            String body = String.format(Locale.US, "{\"latencyMs\":%.3f,\"routes\":%s}",
                     ms, JsonUtil.itinerariesToJson(routes));
+            searchCache.put(cacheKey, body);
+            return body;
         }));
 
         server.start();

@@ -24,6 +24,11 @@ import com.roamgraph.data.CsvGraphLoader;
 import com.roamgraph.api.RoamGraphServer;
 import com.roamgraph.providers.AmadeusFlightProvider;
 import com.roamgraph.providers.GtfsDataProvider;
+import com.roamgraph.api.ResponseCache;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import com.roamgraph.data.GtfsGraphMerger;
 import com.roamgraph.graph.MultimodalGraphBuilder;
 import java.time.LocalDate;
@@ -47,6 +52,7 @@ public final class RouterTests {
             testAmadeusOfferParser();
             testGtfsLoader();
             testGtfsGraphMerger();
+            testResponseCache();
             testParetoSumsMultipleGroundLegCosts();
         testMaximumCostFilter();
             testHttpApi();
@@ -213,6 +219,16 @@ public final class RouterTests {
         assert bus.statusCode() == 200 : "Bus search must return 200";
         assert bus.body().contains("\"mode\":\"BUS\"") : "Bus filter must exclude flight-only routes";
 
+        HttpResponse<String> busCached = get(client, base
+                + "/api/search?origin=wroclaw&dest=prague&transport=BUS&preference=CHEAPEST"
+                + "&departStart=2026-12-05T05%3A00%3A00Z"
+                + "&departEnd=2026-12-05T14%3A00%3A00Z"
+                + "&latestArrive=2026-12-05T23%3A59%3A00Z");
+        assert busCached.statusCode() == 200 : "Cached bus search must return 200";
+        HttpResponse<String> cacheStats = get(client, base + "/api/cache/stats");
+        assert cacheStats.body().contains("\"hits\":1") : "Identical search must produce one cache hit";
+        assert cacheStats.body().contains("\"misses\":1") : "First search must produce one cache miss";
+
         HttpResponse<String> invalid = get(client, base
                 + "/api/search?origin=wroclaw&dest=prague&departStart=2026-12-06T05%3A00%3A00Z"
                 + "&departEnd=2026-12-05T14%3A00%3A00Z");
@@ -298,6 +314,48 @@ public final class RouterTests {
         List<Itinerary> routes = router.findBestRoutes("berlin", "madrid", options);
         assert routes.size() == 1 : "Budget filter must leave only the R$300 route";
         assert routes.getFirst().totalCostCents() <= 50_000 : "Returned itinerary exceeds budget";
+    }
+
+    private static void testResponseCache() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
+        ResponseCache cache = new ResponseCache(clock, Duration.ofSeconds(30), 10);
+
+        assert cache.get("A").isEmpty() : "First cache lookup must be a miss";
+        cache.put("A", "result-a");
+        assert cache.get("A").orElseThrow().equals("result-a") : "Cached body must be returned";
+        clock.advance(Duration.ofSeconds(31));
+        assert cache.get("A").isEmpty() : "Entry must expire after TTL";
+
+        ResponseCache.Stats stats = cache.stats();
+        assert stats.hits() == 1 : "Expected one cache hit";
+        assert stats.misses() == 2 : "Expected two cache misses";
+    }
+
+    private static final class MutableClock extends Clock {
+        private Instant instant;
+
+        private MutableClock(Instant instant) {
+            this.instant = instant;
+        }
+
+        private void advance(Duration duration) {
+            instant = instant.plus(duration);
+        }
+
+        @Override
+        public ZoneOffset getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return instant;
+        }
     }
 
     private static void testParetoSumsMultipleGroundLegCosts() {

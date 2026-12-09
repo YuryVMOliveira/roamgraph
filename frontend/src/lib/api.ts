@@ -31,6 +31,10 @@ export async function getProviders(): Promise<ProviderStatus[]> {
   return fetchJson("/api/providers");
 }
 
+export async function getCacheStats(): Promise<{ hits: number; misses: number; size: number }> {
+  return fetchJson("/api/cache/stats");
+}
+
 export async function getLocations(): Promise<LocationNode[]> {
   return fetchJson("/api/locations");
 }

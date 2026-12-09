@@ -14,6 +14,7 @@ import {
 import TravelMap from "@/components/TravelMap";
 import {
   exploreRoundTrips,
+  getCacheStats,
   getHealth,
   getLocations,
   getProviders,
@@ -66,6 +67,7 @@ function ModeBadge({ mode }: { mode: string }) {
 
 export default function HomePage() {
   const [locations, setLocations] = useState<LocationNode[]>([]);
+  const [cacheStats, setCacheStats] = useState<{ hits: number; misses: number; size: number } | null>(null);
   const [health, setHealth] = useState<{ nodes: number; edges: number } | null>(
     null
   );
@@ -115,11 +117,12 @@ export default function HomePage() {
   );
 
   useEffect(() => {
-    Promise.all([getHealth(), getLocations(), getProviders()])
-      .then(([h, locs, providerList]) => {
+    Promise.all([getHealth(), getLocations(), getProviders(), getCacheStats()])
+      .then(([h, locs, providerList, cache]) => {
         setHealth({ nodes: h.nodes, edges: h.edges });
         setLocations(locs);
         setProviders(providerList);
+        setCacheStats(cache);
         setEnabledProviderIds(providerList.filter((provider) => provider.enabled).map((provider) => provider.id));
       })
       .catch((e) => {
@@ -224,6 +227,7 @@ export default function HomePage() {
       if (e instanceof DOMException && e.name === "AbortError") return;
       setError(e instanceof Error ? e.message : "Erro na busca");
     } finally {
+      getCacheStats().then(setCacheStats).catch(() => undefined);
       if (searchControllerRef.current === controller) {
         setLoading(false);
         searchControllerRef.current = null;
@@ -313,6 +317,11 @@ export default function HomePage() {
                 Otimizador Multimodal (Voos + Ônibus + Trens)
               </p>
             </div>
+            {cacheStats && (
+              <span className="mr-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-300">
+                Cache {cacheStats.hits}/{cacheStats.misses} · {cacheStats.size}
+              </span>
+            )}
             {health && (
               <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
                 {health.nodes} nós · {health.edges} arestas
