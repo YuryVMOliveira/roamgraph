@@ -30,7 +30,7 @@ public final class GtfsGraphMerger {
                         toCode,
                         connection.departIsoUtc(),
                         connection.arriveIsoUtc(),
-                        0L,
+                        connection.costCents(),
                         connection.mode(),
                         connection.carrier()
                 );

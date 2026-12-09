@@ -157,6 +157,7 @@ public final class JsonUtil {
             sb.append("\"departIsoUtc\":").append(escape(connection.departIsoUtc())).append(',');
             sb.append("\"arriveIsoUtc\":").append(escape(connection.arriveIsoUtc())).append(',');
             sb.append("\"mode\":").append(escape(connection.mode().name())).append(',');
+            sb.append("\"costCents\":").append(connection.costCents()).append(',');
             sb.append("\"carrier\":").append(escape(connection.carrier()));
             sb.append('}');
         }

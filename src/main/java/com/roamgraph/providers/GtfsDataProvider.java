@@ -28,7 +28,8 @@ public final class GtfsDataProvider implements TravelDataProvider {
             String departIsoUtc,
             String arriveIsoUtc,
             TransportMode mode,
-            String carrier
+            String carrier,
+            long costCents
     ) {
     }
 
@@ -136,9 +137,10 @@ public final class GtfsDataProvider implements TravelDataProvider {
                 String depart = gtfsTimeToIso(serviceDate, from.departureTime());
                 String arrive = gtfsTimeToIso(serviceDate, to.arrivalTime());
                 if (depart == null || arrive == null) continue;
+                long costCents = fareFor(trip.routeId(), from.stopId(), to.stopId());
                 connections.add(new GtfsConnection(
                         trip.routeId(), trip.routeName(), from.stopId(), to.stopId(),
-                        depart, arrive, trip.mode(), trip.routeName()
+                        depart, arrive, trip.mode(), trip.routeName(), costCents
                 ));
             }
         }
@@ -175,6 +177,67 @@ public final class GtfsDataProvider implements TravelDataProvider {
             trips.put(tripId, new GtfsTripMode(routeId, serviceId, routeNames.getOrDefault(routeId, routeId), mode));
         }
         return trips;
+    }
+
+    private long fareFor(String routeId, String originStopId, String destinationStopId) throws IOException {
+        Map<String, Long> farePrices = readFareAttributes();
+        if (farePrices.isEmpty()) return 0L;
+
+        Path rulesPath = dataDir.resolve("fare_rules.txt");
+        if (Files.isRegularFile(rulesPath)) {
+            List<String[]> rules = readCsv(rulesPath);
+            if (!rules.isEmpty()) {
+                Map<String, Integer> headers = headers(rules.getFirst());
+                long fallback = 0L;
+                for (int i = 1; i < rules.size(); i++) {
+                    String[] row = rules.get(i);
+                    String fareId = value(row, headers, "fare_id");
+                    Long price = farePrices.get(fareId);
+                    if (price == null) continue;
+                    String ruleRoute = value(row, headers, "route_id");
+                    String origin = value(row, headers, "origin_id");
+                    String destination = value(row, headers, "destination_id");
+
+                    if (!routeId.isBlank() && routeId.equals(ruleRoute)
+                            && (origin.isBlank() || origin.equals(originStopId))
+                            && (destination.isBlank() || destination.equals(destinationStopId))) {
+                        return price;
+                    }
+                    if (!ruleRoute.isBlank() && ruleRoute.equals(routeId) && origin.isBlank() && destination.isBlank()) {
+                        fallback = price;
+                    }
+                }
+                if (fallback > 0L) return fallback;
+            }
+        }
+
+        if (farePrices.size() == 1) return farePrices.values().iterator().next();
+        return 0L;
+    }
+
+    private Map<String, Long> readFareAttributes() throws IOException {
+        Path farePath = dataDir.resolve("fare_attributes.txt");
+        Map<String, Long> prices = new HashMap<>();
+        if (!Files.isRegularFile(farePath)) return prices;
+
+        List<String[]> rows = readCsv(farePath);
+        if (rows.isEmpty()) return prices;
+        Map<String, Integer> headers = headers(rows.getFirst());
+        for (int i = 1; i < rows.size(); i++) {
+            String[] row = rows.get(i);
+            String fareId = value(row, headers, "fare_id");
+            String priceText = value(row, headers, "price");
+            String currency = value(row, headers, "currency_type");
+            if (fareId.isBlank() || priceText.isBlank()) continue;
+            try {
+                java.math.BigDecimal price = new java.math.BigDecimal(priceText);
+                long cents = price.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValue();
+                prices.put(fareId, cents);
+            } catch (NumberFormatException e) {
+                throw new IOException("Invalid fare price in " + farePath + ": " + priceText, e);
+            }
+        }
+        return prices;
     }
 
     private Map<String, TransportMode> readRouteModes() throws IOException {

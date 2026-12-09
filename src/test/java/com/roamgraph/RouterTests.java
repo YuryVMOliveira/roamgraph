@@ -257,6 +257,12 @@ public final class RouterTests {
         assert connections.getFirst().fromStopId().equals("A") : "Expected stop A";
         assert connections.getFirst().toStopId().equals("B") : "Expected stop B";
         assert connections.getFirst().mode() == TransportMode.BUS : "Route type 3 must be BUS";
+        Files.writeString(dir.resolve("fare_attributes.txt"), "fare_id,price,currency_type\nF1,4.50,BRL\n");
+        Files.writeString(dir.resolve("fare_rules.txt"), "fare_id,route_id,origin_id,destination_id\nF1,R1,,\n");
+        var priced = gtfs.connections(LocalDate.of(2026, 12, 5));
+        assert !priced.isEmpty() : "Priced GTFS connections must not be empty";
+        assert priced.getFirst().costCents() == 450 : "GTFS fare 4.50 BRL must become 450 cents";
+
         var sunday = gtfs.connections(LocalDate.of(2026, 12, 6));
         assert sunday.isEmpty() : "Service S1 must be inactive on Sunday";
     }
