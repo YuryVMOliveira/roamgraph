@@ -167,3 +167,15 @@ npm run dev
 ```
 
 Acesse `http://localhost:3000` com a API Java rodando na porta `8080`.
+
+### 3. Testes end-to-end do frontend
+
+Com a API em `8080` e o frontend em `3000`, execute:
+
+```powershell
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+Os cenários cobrem carregamento de localidades/addons, filtro ônibus mais barato Wrocław→Praga e resposta sem rota Berlim→Madrid.
