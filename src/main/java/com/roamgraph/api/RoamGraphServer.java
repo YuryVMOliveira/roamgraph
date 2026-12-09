@@ -11,6 +11,8 @@ import com.roamgraph.providers.ProviderRegistry;
 import com.roamgraph.providers.TravelDataProvider;
 import com.roamgraph.providers.ProviderStatus;
 import com.roamgraph.providers.AmadeusFlightProvider;
+import com.roamgraph.providers.GtfsDataProvider;
+import java.time.LocalDate;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -76,6 +78,24 @@ public final class RoamGraphServer {
 
         server.createContext("/api/providers", ex -> handle(ex, () ->
                 JsonUtil.providersToJson(providers.statuses())));
+
+        server.createContext("/api/providers/gtfs/stops", ex -> handle(ex, () -> {
+            TravelDataProvider provider = providers.provider("gtfs");
+            if (!(provider instanceof GtfsDataProvider gtfs) || !gtfs.enabled()) {
+                throw new IllegalArgumentException("GTFS addon is not configured");
+            }
+            return JsonUtil.gtfsStopsToJson(gtfs.stops());
+        }));
+
+        server.createContext("/api/providers/gtfs/connections", ex -> handle(ex, () -> {
+            Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
+            String date = q.getOrDefault("date", "2026-12-05");
+            TravelDataProvider provider = providers.provider("gtfs");
+            if (!(provider instanceof GtfsDataProvider gtfs) || !gtfs.enabled()) {
+                throw new IllegalArgumentException("GTFS addon is not configured");
+            }
+            return JsonUtil.gtfsConnectionsToJson(gtfs.connections(LocalDate.parse(date)));
+        }));
 
         server.createContext("/api/providers/amadeus/search", ex -> handle(ex, () -> {
             Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());

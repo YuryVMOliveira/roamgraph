@@ -71,6 +71,8 @@ frontend/
 | `GET /api/region` | Destinos dentro de um bounding box |
 | `GET /api/providers` | Catálogo de addons e estado de configuração |
 | `GET /api/providers/amadeus/search` | Ofertas normalizadas de voo da Amadeus |
+| `GET /api/providers/gtfs/stops` | Paradas carregadas do feed GTFS |
+| `GET /api/providers/gtfs/connections` | Conexões terrestres normalizadas de um feed GTFS |
 
 Parâmetros compartilhados de data:
 
@@ -105,7 +107,7 @@ java -cp out com.roamgraph.api.RoamGraphServer 8080
 Invoke-RestMethod "http://localhost:8080/api/providers/amadeus/search?origin=BER&destination=MAD&departureDate=2026-12-05"
 ```
 - `flixbus`: reservado para integração comercial; exige `FLIXBUS_API_KEY`.
-- `gtfs`: preparado para feeds locais; exige `GTFS_DATA_DIR`.
+- `gtfs`: preparado para feeds locais; exige `GTFS_DATA_DIR` com `stops.txt`, `routes.txt`, `trips.txt` e `stop_times.txt`. Exemplo: `GET /api/providers/gtfs/connections?date=2026-12-05`.
 
 Um addon só aparece como habilitado quando suas credenciais ou arquivos estão presentes. As integrações externas não são chamadas até o respectivo adapter ser implementado.
 

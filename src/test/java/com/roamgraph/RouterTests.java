@@ -23,6 +23,8 @@ import java.net.http.HttpResponse;
 import com.roamgraph.data.CsvGraphLoader;
 import com.roamgraph.api.RoamGraphServer;
 import com.roamgraph.providers.AmadeusFlightProvider;
+import com.roamgraph.providers.GtfsDataProvider;
+import java.time.LocalDate;
 
 /**
  * Unit tests verifying Pareto dominance, transfer safety buffers, spatial KD-Tree queries,
@@ -41,6 +43,7 @@ public final class RouterTests {
         try {
             testCsvGraphLoader();
             testAmadeusOfferParser();
+            testGtfsLoader();
             testHttpApi();
         } catch (IOException | InterruptedException e) {
             throw new AssertionError("CSV loader test failed", e);
@@ -234,6 +237,22 @@ public final class RouterTests {
         assert offers.getFirst().destination().equals("MAD") : "Expected MAD destination";
         assert offers.getFirst().carrier().equals("IB") : "Expected IB carrier";
         assert offers.getFirst().costCents() == 95_550 : "Expected 955.50 BRL in cents";
+    }
+
+    private static void testGtfsLoader() throws IOException {
+        Path dir = Files.createTempDirectory("roamgraph-gtfs-");
+        Files.writeString(dir.resolve("stops.txt"), "stop_id,stop_name,stop_lat,stop_lon\nA,Alpha,51.1,17.0\nB,Beta,50.1,14.4\n");
+        Files.writeString(dir.resolve("routes.txt"), "route_id,route_short_name,route_long_name,route_type\nR1,Bus 1,Example Bus,3\n");
+        Files.writeString(dir.resolve("trips.txt"), "route_id,service_id,trip_id\nR1,S1,T1\n");
+        Files.writeString(dir.resolve("stop_times.txt"), "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,A,1\nT1,09:30:00,09:30:00,B,2\n");
+
+        GtfsDataProvider gtfs = new GtfsDataProvider(dir);
+        assert gtfs.stops().size() == 2 : "GTFS fixture must load 2 stops";
+        var connections = gtfs.connections(LocalDate.of(2026, 12, 5));
+        assert connections.size() == 1 : "GTFS fixture must create 1 connection";
+        assert connections.getFirst().fromStopId().equals("A") : "Expected stop A";
+        assert connections.getFirst().toStopId().equals("B") : "Expected stop B";
+        assert connections.getFirst().mode() == TransportMode.BUS : "Route type 3 must be BUS";
     }
 
     private static void testCsvGraphLoader() throws IOException {

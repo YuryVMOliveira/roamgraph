@@ -37,12 +37,7 @@ public final class ProviderRegistry {
                 envPresent("FLIXBUS_API_KEY")
         ));
 
-        register(new StaticProvider(
-                "gtfs", "GTFS", "Ônibus e trens locais carregados de feeds GTFS; requer GTFS_DATA_DIR.",
-                Set.of(TransportMode.BUS, TransportMode.TRAIN, TransportMode.LOCAL_TRANSFER),
-                envPresent("GTFS_DATA_DIR") && Files.isDirectory(Path.of(System.getenv("GTFS_DATA_DIR"))),
-                envPresent("GTFS_DATA_DIR") && Files.isDirectory(Path.of(System.getenv("GTFS_DATA_DIR")))
-        ));
+        register(new GtfsDataProvider());
     }
 
     public void register(TravelDataProvider provider) {

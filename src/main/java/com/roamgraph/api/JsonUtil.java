@@ -5,6 +5,7 @@ import com.roamgraph.model.Itinerary;
 import com.roamgraph.model.Location;
 import com.roamgraph.providers.ProviderStatus;
 import com.roamgraph.providers.AmadeusFlightProvider;
+import com.roamgraph.providers.GtfsDataProvider;
 
 import java.util.List;
 import java.util.Locale;
@@ -124,6 +125,39 @@ public final class JsonUtil {
             sb.append(String.format(Locale.US, "\"totalCostBrl\":%.2f,", opt.totalCostBrl()));
             sb.append("\"outbound\":").append(itineraryToJson(opt.outbound())).append(',');
             sb.append("\"inbound\":").append(itineraryToJson(opt.inbound()));
+            sb.append('}');
+        }
+        return sb.append(']').toString();
+    }
+
+    public static String gtfsStopsToJson(List<GtfsDataProvider.GtfsStop> stops) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < stops.size(); i++) {
+            if (i > 0) sb.append(',');
+            var stop = stops.get(i);
+            sb.append('{');
+            sb.append("\"id\":").append(escape(stop.id())).append(',');
+            sb.append("\"name\":").append(escape(stop.name())).append(',');
+            sb.append(String.format(Locale.US, "\"lat\":%.6f,\"lon\":%.6f", stop.lat(), stop.lon()));
+            sb.append('}');
+        }
+        return sb.append(']').toString();
+    }
+
+    public static String gtfsConnectionsToJson(List<GtfsDataProvider.GtfsConnection> connections) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < connections.size(); i++) {
+            if (i > 0) sb.append(',');
+            var connection = connections.get(i);
+            sb.append('{');
+            sb.append("\"routeId\":").append(escape(connection.routeId())).append(',');
+            sb.append("\"routeName\":").append(escape(connection.routeName())).append(',');
+            sb.append("\"fromStopId\":").append(escape(connection.fromStopId())).append(',');
+            sb.append("\"toStopId\":").append(escape(connection.toStopId())).append(',');
+            sb.append("\"departIsoUtc\":").append(escape(connection.departIsoUtc())).append(',');
+            sb.append("\"arriveIsoUtc\":").append(escape(connection.arriveIsoUtc())).append(',');
+            sb.append("\"mode\":").append(escape(connection.mode().name())).append(',');
+            sb.append("\"carrier\":").append(escape(connection.carrier()));
             sb.append('}');
         }
         return sb.append(']').toString();
