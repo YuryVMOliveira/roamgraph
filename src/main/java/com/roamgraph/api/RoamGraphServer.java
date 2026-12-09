@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.concurrent.Executors;
 import java.time.Duration;
+import java.nio.file.Path;
 
 /**
  * Lightweight JDK 21 REST API server exposing the RoamGraph engine to the interactive map frontend.
@@ -60,7 +61,8 @@ public final class RoamGraphServer {
         this.graph = graph;
         this.router = new ParetoRouter(graph);
         this.providers = providers;
-        this.searchCache = new ResponseCache(Duration.ofMinutes(5), 500);
+        String cacheFile = System.getenv().getOrDefault("ROAMGRAPH_CACHE_FILE", "cache/search-cache.txt");
+        this.searchCache = new ResponseCache(Duration.ofMinutes(5), 500, Path.of(cacheFile));
     }
 
     public static void main(String[] args) throws IOException {

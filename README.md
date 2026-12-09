@@ -34,7 +34,7 @@ O **RoamGraph** modela transporte aéreo e terrestre em um único **grafo multim
 - Layout responsivo: painel acima do mapa em celulares e painel lateral em desktops.
 - Cancelamento de consultas obsoletas e debounce das buscas automáticas no frontend.
 - Medição da latência efetiva do motor Java em cada resposta.
-- Cache em memória das buscas por até 5 minutos, com indicador de hits, misses e entradas e botão para limpar o cache.
+- Cache persistente das buscas por até 5 minutos, com indicador de hits, misses e entradas e botão para limpar o cache. Use `ROAMGRAPH_CACHE_FILE` para escolher outro arquivo; o padrão é `cache/search-cache.txt`. Entradas válidas são restauradas após reiniciar o servidor.
 
 > A data atual padrão continua ancorada nos cenários demonstrativos de dezembro de 2026. Os dados de `SampleData` são fictícios/representativos e precisam ser substituidos por dados comerciais reais antes de uso produtivo.
 

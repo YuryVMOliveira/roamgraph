@@ -1,6 +1,7 @@
 # Java build outputs
 out/
 target/
+cache/
 *.class
 *.jar
 

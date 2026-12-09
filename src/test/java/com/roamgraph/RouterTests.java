@@ -211,6 +211,9 @@ public final class RouterTests {
         assert providers.body().contains("\"id\":\"sample\"") : "Sample provider must be listed";
         assert providers.body().contains("\"id\":\"amadeus\"") : "Amadeus provider addon must be discoverable";
 
+        HttpResponse<String> cleared = post(client, base + "/api/cache/clear");
+        assert cleared.statusCode() == 200 : "Cache clear must return 200";
+
         HttpResponse<String> bus = get(client, base
                 + "/api/search?origin=wroclaw&dest=prague&transport=BUS&preference=CHEAPEST"
                 + "&departStart=2026-12-05T05%3A00%3A00Z"
@@ -245,6 +248,12 @@ public final class RouterTests {
 
         app.stop();
         serverThread.join(1000);
+    }
+
+    private static HttpResponse<String> post(HttpClient client, String url)
+            throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.noBody()).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static HttpResponse<String> get(HttpClient client, String url)
@@ -334,6 +343,19 @@ public final class RouterTests {
         ResponseCache.Stats stats = cache.stats();
         assert stats.hits() == 1 : "Expected one cache hit";
         assert stats.misses() == 2 : "Expected two cache misses";
+
+        try {
+            Path cachePath = Files.createTempFile("roamgraph-cache-", ".txt");
+            MutableClock persistentClock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
+            ResponseCache persistent = new ResponseCache(persistentClock, Duration.ofMinutes(5), 10, cachePath);
+            persistent.put("PERSISTED", "body-after-restart");
+
+            ResponseCache reloaded = new ResponseCache(persistentClock, Duration.ofMinutes(5), 10, cachePath);
+            assert reloaded.get("PERSISTED").orElseThrow().equals("body-after-restart")
+                    : "Cache must reload valid entries from disk";
+        } catch (IOException e) {
+            throw new AssertionError("Persistent cache test failed", e);
+        }
     }
 
     private static final class MutableClock extends Clock {
