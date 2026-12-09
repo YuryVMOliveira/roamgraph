@@ -82,6 +82,8 @@ Parâmetros compartilhados de data:
 
 A API valida datas, limites numéricos, raio, coordenadas e bounding boxes. Parâmetros inválidos retornam HTTP `400` com uma mensagem JSON explicativa.
 
+A suíte `RouterTests` também inicia a API em uma porta temporária e verifica healthcheck, filtro de transporte e respostas HTTP `400`, encerrando o servidor ao final do teste.
+
 ## Dados estruturados
 
 Por padrão, o backend procura `data/locations.csv` e `data/edges.csv`. Outro diretório pode ser selecionado pela variável:

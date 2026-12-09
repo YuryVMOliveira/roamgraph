@@ -40,6 +40,7 @@ public final class RoamGraphServer {
 
     private final MultimodalGraph graph;
     private final ParetoRouter router;
+    private HttpServer server;
 
     public RoamGraphServer(MultimodalGraph graph) {
         this.graph = graph;
@@ -55,7 +56,7 @@ public final class RoamGraphServer {
     }
 
     public void start(int port) throws IOException {
-        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        server = HttpServer.create(new InetSocketAddress(port), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
 
         server.createContext("/api/health", ex -> handle(ex, () ->
@@ -136,6 +137,12 @@ public final class RoamGraphServer {
         server.start();
         System.out.printf("RoamGraph REST API listening on http://localhost:%d (%d nodes, %d edges)%n",
                 port, graph.nodeCount(), graph.edgeCount());
+    }
+
+    public void stop() {
+        if (server != null) {
+            server.stop(0);
+        }
     }
 
     @FunctionalInterface

@@ -15,8 +15,13 @@ import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 import com.roamgraph.data.CsvGraphLoader;
+import com.roamgraph.api.RoamGraphServer;
 
 /**
  * Unit tests verifying Pareto dominance, transfer safety buffers, spatial KD-Tree queries,
@@ -34,7 +39,8 @@ public final class RouterTests {
         testBusOnlyFilterAndCheapestPreference();
         try {
             testCsvGraphLoader();
-        } catch (IOException e) {
+            testHttpApi();
+        } catch (IOException | InterruptedException e) {
             throw new AssertionError("CSV loader test failed", e);
         }
         System.out.println("ALL TESTS PASSED.");
@@ -156,6 +162,55 @@ public final class RouterTests {
         assert routes.stream().allMatch(it -> it.legs().stream()
                 .noneMatch(leg -> leg.mode() == TransportMode.FLIGHT || leg.mode() == TransportMode.TRAIN))
                 : "Bus-only mode must exclude flights and trains";
+    }
+
+    private static void testHttpApi() throws IOException, InterruptedException {
+        int port = 18081;
+        RoamGraphServer app = new RoamGraphServer(SampleData.buildSampleGraph());
+        Thread serverThread = Thread.ofPlatform().daemon().start(() -> {
+            try {
+                app.start(port);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        HttpClient client = HttpClient.newHttpClient();
+        String base = "http://localhost:" + port;
+        HttpResponse<String> health = null;
+        for (int i = 0; i < 30; i++) {
+            try {
+                health = get(client, base + "/api/health");
+                if (health.statusCode() == 200) break;
+            } catch (IOException | InterruptedException e) {
+                Thread.sleep(50);
+            }
+        }
+
+        assert health != null && health.statusCode() == 200 : "API health endpoint must return 200";
+        assert health.body().contains("\"status\":\"ok\"") : "API health body must report ok";
+
+        HttpResponse<String> bus = get(client, base
+                + "/api/search?origin=wroclaw&dest=prague&transport=BUS&preference=CHEAPEST"
+                + "&departStart=2026-12-05T05%3A00%3A00Z"
+                + "&departEnd=2026-12-05T14%3A00%3A00Z"
+                + "&latestArrive=2026-12-05T23%3A59%3A00Z");
+        assert bus.statusCode() == 200 : "Bus search must return 200";
+        assert bus.body().contains("\"mode\":\"BUS\"") : "Bus filter must exclude flight-only routes";
+
+        HttpResponse<String> invalid = get(client, base
+                + "/api/search?origin=wroclaw&dest=prague&departStart=2026-12-06T05%3A00%3A00Z"
+                + "&departEnd=2026-12-05T14%3A00%3A00Z");
+        assert invalid.statusCode() == 400 : "Invalid date window must return 400";
+
+        app.stop();
+        serverThread.join(1000);
+    }
+
+    private static HttpResponse<String> get(HttpClient client, String url)
+            throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url)).GET().build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static void testCsvGraphLoader() throws IOException {
