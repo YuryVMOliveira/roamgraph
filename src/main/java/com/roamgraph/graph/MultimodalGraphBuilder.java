@@ -32,6 +32,10 @@ public final class MultimodalGraphBuilder {
     private final Map<String, Integer> codeToId = new HashMap<>();
     private final List<RawEdge> rawEdges = new ArrayList<>();
 
+    public boolean hasLocation(String code) {
+        return codeToId.containsKey(code.toLowerCase());
+    }
+
     public Location addLocation(
             String code,
             String name,

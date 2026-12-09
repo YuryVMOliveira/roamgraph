@@ -4,6 +4,8 @@ import com.roamgraph.graph.MultimodalGraph;
 import com.roamgraph.graph.MultimodalGraphBuilder;
 import com.roamgraph.model.LocationType;
 import com.roamgraph.model.TransportMode;
+import com.roamgraph.providers.GtfsDataProvider;
+import java.time.LocalDate;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -34,6 +36,21 @@ public final class CsvGraphLoader {
                 System.err.println("Could not load CSV data from " + dataDir + ": " + e.getMessage());
                 System.err.println("Falling back to the bundled sample dataset.");
             }
+        }
+
+        try {
+            String gtfsDir = System.getenv("GTFS_DATA_DIR");
+            if (gtfsDir != null && !gtfsDir.isBlank()) {
+                GtfsDataProvider gtfs = new GtfsDataProvider(Path.of(gtfsDir));
+                if (gtfs.enabled()) {
+                    String dateValue = System.getenv().getOrDefault("ROAMGRAPH_GTFS_DATE", "2026-12-05");
+                    MultimodalGraphBuilder builder = SampleData.buildSampleBuilder();
+                    GtfsGraphMerger.merge(builder, gtfs, LocalDate.parse(dateValue));
+                    return builder.build();
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Could not merge GTFS data: " + e.getMessage());
         }
         return SampleData.buildSampleGraph();
     }

@@ -24,6 +24,8 @@ import com.roamgraph.data.CsvGraphLoader;
 import com.roamgraph.api.RoamGraphServer;
 import com.roamgraph.providers.AmadeusFlightProvider;
 import com.roamgraph.providers.GtfsDataProvider;
+import com.roamgraph.data.GtfsGraphMerger;
+import com.roamgraph.graph.MultimodalGraphBuilder;
 import java.time.LocalDate;
 
 /**
@@ -44,6 +46,7 @@ public final class RouterTests {
             testCsvGraphLoader();
             testAmadeusOfferParser();
             testGtfsLoader();
+            testGtfsGraphMerger();
             testHttpApi();
         } catch (IOException | InterruptedException e) {
             throw new AssertionError("CSV loader test failed", e);
@@ -256,6 +259,24 @@ public final class RouterTests {
         assert connections.getFirst().mode() == TransportMode.BUS : "Route type 3 must be BUS";
         var sunday = gtfs.connections(LocalDate.of(2026, 12, 6));
         assert sunday.isEmpty() : "Service S1 must be inactive on Sunday";
+    }
+
+    private static void testGtfsGraphMerger() throws IOException {
+        Path dir = Files.createTempDirectory("roamgraph-gtfs-merge-");
+        Files.writeString(dir.resolve("stops.txt"), "stop_id,stop_name,stop_lat,stop_lon\nA,Alpha,51.1,17.0\nB,Beta,50.1,14.4\n");
+        Files.writeString(dir.resolve("routes.txt"), "route_id,route_short_name,route_long_name,route_type\nR1,Bus 1,Example Bus,3\n");
+        Files.writeString(dir.resolve("trips.txt"), "route_id,service_id,trip_id\nR1,S1,T1\n");
+        Files.writeString(dir.resolve("stop_times.txt"), "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,A,1\nT1,09:30:00,09:30:00,B,2\n");
+
+        MultimodalGraphBuilder builder = new MultimodalGraphBuilder();
+        GtfsDataProvider gtfs = new GtfsDataProvider(dir);
+        GtfsGraphMerger.merge(builder, gtfs, LocalDate.of(2026, 12, 5));
+        MultimodalGraph graph = builder.build();
+
+        assert graph.nodeCount() == 2 : "GTFS merge must add 2 ground-hub nodes";
+        assert graph.edgeCount() == 1 : "GTFS merge must add 1 scheduled edge";
+        assert graph.findByCode("gtfs:A").isPresent() : "GTFS stop A must use gtfs:A code";
+        assert graph.findByCode("gtfs:B").isPresent() : "GTFS stop B must use gtfs:B code";
     }
 
     private static void testCsvGraphLoader() throws IOException {

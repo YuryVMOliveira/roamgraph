@@ -15,6 +15,10 @@ public final class SampleData {
     }
 
     public static MultimodalGraph buildSampleGraph() {
+        return buildSampleBuilder().build();
+    }
+
+    public static MultimodalGraphBuilder buildSampleBuilder() {
         MultimodalGraphBuilder b = new MultimodalGraphBuilder();
 
         // Cities (Europe)
@@ -101,6 +105,6 @@ public final class SampleData {
         b.addEdge("SCL", "TAC", "2026-12-05T08:00:00Z", "2026-12-05T11:00:00Z", 41_000, TransportMode.FLIGHT, "Sky Airline");
         b.addEdge("TAC", "arica", "2026-12-05T13:30:00Z", "2026-12-05T15:00:00Z", 3_500, TransportMode.BUS, "Colectivo");
 
-        return b.build();
+        return b;
     }
 }
