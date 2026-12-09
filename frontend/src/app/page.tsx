@@ -77,6 +77,7 @@ export default function HomePage() {
   const [radiusKm, setRadiusKm] = useState(220);
   const [maxGroundMinutes, setMaxGroundMinutes] = useState(480);
   const [minAirportBufferMinutes, setMinAirportBufferMinutes] = useState(120);
+  const [maxBudgetBrl, setMaxBudgetBrl] = useState(0);
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [enabledProviderIds, setEnabledProviderIds] = useState<string[]>([]);
   const [transport, setTransport] = useState("ALL");
@@ -145,6 +146,8 @@ export default function HomePage() {
           latestArrive: toUtcIso(latestArrive),
           transport,
           preference,
+          providers: enabledProviderIds,
+          maxCostCents: maxBudgetBrl > 0 ? Math.round(maxBudgetBrl * 100) : undefined,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -166,6 +169,7 @@ export default function HomePage() {
           transport,
           preference,
           providers: enabledProviderIds,
+          maxCostCents: maxBudgetBrl > 0 ? Math.round(maxBudgetBrl * 100) : undefined,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -187,6 +191,7 @@ export default function HomePage() {
           transport,
           preference,
           providers: enabledProviderIds,
+          maxCostCents: maxBudgetBrl > 0 ? Math.round(maxBudgetBrl * 100) : undefined,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -205,6 +210,7 @@ export default function HomePage() {
           transport,
           preference,
           providers: enabledProviderIds,
+          maxCostCents: maxBudgetBrl > 0 ? Math.round(maxBudgetBrl * 100) : undefined,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -240,6 +246,7 @@ export default function HomePage() {
     returnStart,
     returnEnd,
     returnLatestArrive,
+    maxBudgetBrl,
     transport,
     preference,
     enabledProviderIds,
@@ -596,6 +603,19 @@ export default function HomePage() {
                 <option value="FASTEST">Mais rápido</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-slate-400">Orçamento máximo (R$, 0 = sem limite)</label>
+            <input
+              type="number"
+              min={0}
+              max={1000000}
+              step={50}
+              value={maxBudgetBrl}
+              onChange={(e) => setMaxBudgetBrl(Math.max(0, Number(e.target.value)))}
+              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+            />
           </div>
 
           {/* Algorithmic constraints */}

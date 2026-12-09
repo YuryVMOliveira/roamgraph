@@ -237,10 +237,12 @@ public final class RoamGraphServer {
         parseProviders(q);
         long maxGround = parseLongBound(q, "maxGroundMinutes", 480L, 60L, 960L);
         long minBuffer = parseLongBound(q, "minAirportBufferMinutes", 120L, 30L, 360L);
+        long maxCostCents = parseOptionalCost(q);
         return SearchOptions.builder(start, end)
                 .latestArrive(arrive)
                 .maxGroundMinutes(maxGround)
                 .minAirportTransferMinutes(minBuffer)
+                .maxCostCents(maxCostCents)
                 .allowedModes(parseAllowedModes(q))
                 .preference(parsePreference(q))
                 .build();
@@ -254,10 +256,12 @@ public final class RoamGraphServer {
         parseProviders(q);
         long maxGround = parseLongBound(q, "maxGroundMinutes", 480L, 60L, 960L);
         long minBuffer = parseLongBound(q, "minAirportBufferMinutes", 120L, 30L, 360L);
+        long maxCostCents = parseOptionalCost(q);
         return SearchOptions.builder(start, end)
                 .latestArrive(arrive)
                 .maxGroundMinutes(maxGround)
                 .minAirportTransferMinutes(minBuffer)
+                .maxCostCents(maxCostCents)
                 .allowedModes(parseAllowedModes(q))
                 .preference(parsePreference(q))
                 .build();
@@ -282,6 +286,20 @@ public final class RoamGraphServer {
         }
         if (endInstant.isAfter(arriveInstant)) {
             throw new IllegalArgumentException("Latest arrival must be after the departure window end");
+        }
+    }
+
+    private static long parseOptionalCost(Map<String, String> q) {
+        String value = q.get("maxCostCents");
+        if (value == null || value.isBlank()) return Long.MAX_VALUE;
+        try {
+            long cents = Long.parseLong(value);
+            if (cents < 1 || cents > 100_000_000L) {
+                throw new IllegalArgumentException("Parameter maxCostCents must be between 1 and 100000000");
+            }
+            return cents;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid numeric value for maxCostCents");
         }
     }
 

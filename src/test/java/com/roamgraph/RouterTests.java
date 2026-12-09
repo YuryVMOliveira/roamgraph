@@ -47,6 +47,8 @@ public final class RouterTests {
             testAmadeusOfferParser();
             testGtfsLoader();
             testGtfsGraphMerger();
+            testParetoSumsMultipleGroundLegCosts();
+        testMaximumCostFilter();
             testHttpApi();
         } catch (IOException | InterruptedException e) {
             throw new AssertionError("CSV loader test failed", e);
@@ -283,6 +285,40 @@ public final class RouterTests {
         assert graph.edgeCount() == 1 : "GTFS merge must add 1 scheduled edge";
         assert graph.findByCode("gtfs:A").isPresent() : "GTFS stop A must use gtfs:A code";
         assert graph.findByCode("gtfs:B").isPresent() : "GTFS stop B must use gtfs:B code";
+    }
+
+    private static void testMaximumCostFilter() {
+        MultimodalGraph graph = SampleData.buildSampleGraph();
+        ParetoRouter router = new ParetoRouter(graph);
+        SearchOptions options = SearchOptions.builder("2026-12-05T05:00:00Z", "2026-12-05T12:00:00Z")
+                .latestArrive("2026-12-05T23:59:00Z")
+                .maxCostCents(50_000)
+                .build();
+
+        List<Itinerary> routes = router.findBestRoutes("berlin", "madrid", options);
+        assert routes.size() == 1 : "Budget filter must leave only the R$300 route";
+        assert routes.getFirst().totalCostCents() <= 50_000 : "Returned itinerary exceeds budget";
+    }
+
+    private static void testParetoSumsMultipleGroundLegCosts() {
+        MultimodalGraphBuilder builder = new MultimodalGraphBuilder();
+        builder.addLocation("A", "Alpha", "BR", -23.0, -46.0, LocationType.CITY);
+        builder.addLocation("B", "Beta", "BR", -22.9, -46.1, LocationType.CITY);
+        builder.addLocation("C", "Gamma", "BR", -22.8, -46.2, LocationType.CITY);
+        builder.addEdge("A", "B", "2026-12-05T08:00:00Z", "2026-12-05T09:00:00Z", 450, TransportMode.BUS, "Bus 1");
+        builder.addEdge("B", "C", "2026-12-05T09:30:00Z", "2026-12-05T10:30:00Z", 300, TransportMode.BUS, "Bus 2");
+
+        ParetoRouter router = new ParetoRouter(builder.build());
+        SearchOptions options = SearchOptions.builder("2026-12-05T07:00:00Z", "2026-12-05T12:00:00Z")
+                .latestArrive("2026-12-05T23:59:00Z")
+                .build();
+        List<Itinerary> routes = router.findBestRoutes("A", "C", options);
+
+        assert routes.size() == 1 : "Expected one bus itinerary";
+        assert routes.getFirst().legs().size() == 2 : "Expected two ground legs";
+        assert routes.getFirst().totalCostCents() == 750 : "Two GTFS-like legs must sum to 750 cents";
+        assert routes.getFirst().legs().stream().mapToLong(Itinerary.Leg::costCents).sum() == 750
+                : "Leg costs must sum to itinerary total";
     }
 
     private static void testCsvGraphLoader() throws IOException {

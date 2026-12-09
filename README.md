@@ -24,7 +24,7 @@ O **RoamGraph** modela transporte aéreo e terrestre em um único **grafo multim
 
 - Janelas de ida configuráveis com início, fim e chegada máxima.
 - Janelas de volta para o modo exploratório ida e volta.
-- Limites para tempo terrestre e folga mínima antes de voos.
+- Limites para tempo terrestre, folga mínima antes de voos e orçamento máximo.
 - Filtro de transporte: todos, só ônibus, só trem, terrestre ou só voo.
 - Seleção de fontes de dados: addons habilitados podem ser incluídos ou excluídos da próxima busca.
 - Ordenação por melhor equilíbrio Pareto, mais barato ou mais rápido.
@@ -84,6 +84,7 @@ Parâmetros compartilhados de data:
 - `minAirportBufferMinutes`: folga mínima exigida antes de um voo.
 - `transport`: `ALL`, `BUS`, `TRAIN`, `GROUND` ou `FLIGHT`.
 - `preference`: `PARETO`, `CHEAPEST` ou `FASTEST`.
+- `maxCostCents`: custo máximo total em centavos. Ex.: `50000` limita a R$500,00.
 
 A API valida datas, limites numéricos, raio, coordenadas e bounding boxes. Parâmetros inválidos retornam HTTP `400` com uma mensagem JSON explicativa.
 
