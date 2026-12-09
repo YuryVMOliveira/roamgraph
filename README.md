@@ -128,7 +128,21 @@ Os formatos e um conjunto mínimo de exemplos estão documentados em [data/READM
 
 ## Como compilar e executar
 
-### 1. Motor e API REST (Java 21+)
+### 1. Motor e API REST (Java 21 + Maven)
+
+```powershell
+# Compilar, executar testes com assertions e gerar o JAR
+mvn test
+mvn package
+
+# Rodar demonstração do JAR
+java -ea -cp target/roamgraph-1.0.0-SNAPSHOT.jar com.roamgraph.Main
+
+# Subir API REST (http://localhost:8080)
+java -cp target/roamgraph-1.0.0-SNAPSHOT.jar com.roamgraph.api.RoamGraphServer 8080
+```
+
+### Compilação manual alternativa (Java 21+)
 
 ```powershell
 # Compilar código principal e testes
