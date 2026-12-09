@@ -12,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -42,6 +43,7 @@ public final class AmadeusFlightProvider implements TravelDataProvider {
     private final String clientSecret;
     private final String baseUrl;
     private final HttpClient httpClient;
+    private final AmadeusResponseCache offerCache;
     private String accessToken;
 
     public AmadeusFlightProvider() {
@@ -55,6 +57,13 @@ public final class AmadeusFlightProvider implements TravelDataProvider {
         this.clientSecret = clientSecret;
         this.baseUrl = baseUrl == null ? "" : baseUrl;
         this.httpClient = httpClient;
+        long cacheMinutes;
+        try {
+            cacheMinutes = Long.parseLong(System.getenv().getOrDefault("AMADEUS_CACHE_MINUTES", "15"));
+        } catch (NumberFormatException e) {
+            cacheMinutes = 15L;
+        }
+        this.offerCache = new AmadeusResponseCache(Duration.ofMinutes(Math.max(1L, cacheMinutes)), 200);
     }
 
     @Override
@@ -98,6 +107,9 @@ public final class AmadeusFlightProvider implements TravelDataProvider {
             throw new IllegalStateException("Amadeus addon is not configured");
         }
 
+        var cachedOffers = offerCache.get(origin, destination, departureDate);
+        if (cachedOffers.isPresent()) return cachedOffers.get();
+
         ensureToken();
         String query = "originLocationCode=" + encode(origin)
                 + "&destinationLocationCode=" + encode(destination)
@@ -113,7 +125,9 @@ public final class AmadeusFlightProvider implements TravelDataProvider {
         if (response.statusCode() / 100 != 2) {
             throw new IOException("Amadeus flight search failed: HTTP " + response.statusCode());
         }
-        return parseOffers(response.body());
+        List<FlightOffer> offers = parseOffers(response.body());
+        offerCache.put(origin, destination, departureDate, offers);
+        return offers;
     }
 
     private void ensureToken() throws IOException, InterruptedException {

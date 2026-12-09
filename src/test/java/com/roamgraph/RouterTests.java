@@ -24,6 +24,7 @@ import com.roamgraph.data.CsvGraphLoader;
 import com.roamgraph.api.RoamGraphServer;
 import com.roamgraph.providers.AmadeusFlightProvider;
 import com.roamgraph.providers.GtfsDataProvider;
+import com.roamgraph.providers.AmadeusResponseCache;
 import com.roamgraph.api.ResponseCache;
 import java.time.Clock;
 import java.time.Duration;
@@ -50,6 +51,7 @@ public final class RouterTests {
         try {
             testCsvGraphLoader();
             testAmadeusOfferParser();
+            testAmadeusResponseCache();
             testGtfsLoader();
             testGtfsGraphMerger();
             testResponseCache();
@@ -260,6 +262,24 @@ public final class RouterTests {
             throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url)).GET().build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static void testAmadeusResponseCache() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
+        AmadeusResponseCache cache = new AmadeusResponseCache(clock, Duration.ofMinutes(15), 10);
+
+        assert cache.get("BER", "MAD", "2026-12-05").isEmpty()
+                : "First Amadeus lookup must be a miss";
+        var offer = new AmadeusFlightProvider.FlightOffer(
+                "BER", "MAD", "2026-12-05T10:00:00Z", "2026-12-05T13:05:00Z",
+                95550, "BRL", "IB"
+        );
+        cache.put("BER", "MAD", "2026-12-05", List.of(offer));
+        assert cache.get("BER", "MAD", "2026-12-05").orElseThrow().size() == 1
+                : "Amadeus offer must be returned from cache";
+        clock.advance(Duration.ofMinutes(16));
+        assert cache.get("BER", "MAD", "2026-12-05").isEmpty()
+                : "Amadeus cached offer must expire after TTL";
     }
 
     private static void testAmadeusOfferParser() {
