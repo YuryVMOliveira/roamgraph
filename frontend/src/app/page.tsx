@@ -14,6 +14,7 @@ import {
 import TravelMap from "@/components/TravelMap";
 import {
   exploreRoundTrips,
+  clearSearchCache,
   getCacheStats,
   getHealth,
   getLocations,
@@ -318,9 +319,19 @@ export default function HomePage() {
               </p>
             </div>
             {cacheStats && (
-              <span className="mr-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-300">
+              <button
+                type="button"
+                onClick={() => {
+                  clearSearchCache()
+                    .then(() => getCacheStats())
+                    .then(setCacheStats)
+                    .catch(() => undefined);
+                }}
+                title="Limpar cache de buscas"
+                className="mr-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20"
+              >
                 Cache {cacheStats.hits}/{cacheStats.misses} · {cacheStats.size}
-              </span>
+              </button>
             )}
             {health && (
               <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">

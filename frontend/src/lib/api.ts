@@ -35,6 +35,14 @@ export async function getCacheStats(): Promise<{ hits: number; misses: number; s
   return fetchJson("/api/cache/stats");
 }
 
+export async function clearSearchCache(): Promise<{ cleared: boolean }> {
+  const res = await fetch(`${API_BASE}/api/cache/clear`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return res.json() as Promise<{ cleared: boolean }>;
+}
+
 export async function getLocations(): Promise<LocationNode[]> {
   return fetchJson("/api/locations");
 }

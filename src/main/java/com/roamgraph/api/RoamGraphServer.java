@@ -79,6 +79,14 @@ public final class RoamGraphServer {
                 String.format(Locale.US, "{\"status\":\"ok\",\"nodes\":%d,\"edges\":%d}",
                         graph.nodeCount(), graph.edgeCount())));
 
+        server.createContext("/api/cache/clear", ex -> handle(ex, () -> {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                throw new IllegalArgumentException("Cache clear requires POST");
+            }
+            searchCache.clear();
+            return "{\"cleared\":true}";
+        }));
+
         server.createContext("/api/cache/stats", ex -> handle(ex, () -> {
             ResponseCache.Stats stats = searchCache.stats();
             return String.format(Locale.US,
@@ -232,7 +240,7 @@ public final class RoamGraphServer {
 
     private static void handle(HttpExchange ex, JsonSupplier bodySupplier) throws IOException {
         ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-        ex.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, OPTIONS");
+        ex.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         ex.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
         ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
 

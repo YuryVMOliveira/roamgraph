@@ -34,7 +34,7 @@ O **RoamGraph** modela transporte aéreo e terrestre em um único **grafo multim
 - Layout responsivo: painel acima do mapa em celulares e painel lateral em desktops.
 - Cancelamento de consultas obsoletas e debounce das buscas automáticas no frontend.
 - Medição da latência efetiva do motor Java em cada resposta.
-- Cache em memória das buscas por até 5 minutos, com indicador de hits, misses e entradas.
+- Cache em memória das buscas por até 5 minutos, com indicador de hits, misses e entradas e botão para limpar o cache.
 
 > A data atual padrão continua ancorada nos cenários demonstrativos de dezembro de 2026. Os dados de `SampleData` são fictícios/representativos e precisam ser substituidos por dados comerciais reais antes de uso produtivo.
 
@@ -75,6 +75,7 @@ frontend/
 | `GET /api/providers/gtfs/stops` | Paradas carregadas do feed GTFS |
 | `GET /api/providers/gtfs/connections` | Conexões terrestres normalizadas de um feed GTFS |
 | `GET /api/cache/stats` | Estatísticas de hits, misses e tamanho do cache |
+| `POST /api/cache/clear` | Limpa imediatamente todas as respostas em cache |
 
 Parâmetros compartilhados de data:
 
