@@ -180,4 +180,4 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Os cenários cobrem carregamento de localidades/addons, filtro ônibus mais barato Wrocław→Praga e resposta sem rota Berlim→Madrid.
+Os cenários cobrem carregamento de localidades/addons, filtro ônibus mais barato Wrocław→Praga, refresh manual de preços externos e resposta sem rota Berlim→Madrid.

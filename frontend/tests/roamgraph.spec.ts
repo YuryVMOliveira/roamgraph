@@ -31,6 +31,22 @@ test("filters Wroclaw to Prague by cheapest bus", async ({ page }) => {
   await expect(page.getByText("wroclaw → prague", { exact: false }).first()).toBeVisible();
 });
 
+test("sends refresh=true when external price refresh is enabled", async ({ page }) => {
+  await page.goto("/");
+  await selectPointRoute(page, "berlin", "madrid");
+
+  const refreshCheckbox = page.getByTitle("Ignora o cache de offers Amadeus nesta busca");
+  await refreshCheckbox.check();
+
+  const requestPromise = page.waitForRequest((request) =>
+    request.url().includes("/api/search") && request.url().includes("refresh=true")
+  );
+  await page.getByRole("button", { name: "Otimizar rotas" }).click();
+
+  const request = await requestPromise;
+  expect(new URL(request.url()).searchParams.get("refresh")).toBe("true");
+});
+
 test("shows an explicit message when bus-only Berlin Madrid has no route", async ({ page }) => {
   await page.goto("/");
   await selectPointRoute(page, "berlin", "madrid");
