@@ -101,10 +101,23 @@ public final class AmadeusFlightProvider implements TravelDataProvider {
         return new ProviderStatus(id(), name(), description(), List.copyOf(transportModes()), configured(), enabled());
     }
 
+    public void clearOfferCache() {
+        offerCache.clear();
+    }
+
     public List<FlightOffer> search(String origin, String destination, String departureDate)
+            throws IOException, InterruptedException {
+        return search(origin, destination, departureDate, false);
+    }
+
+    public List<FlightOffer> search(String origin, String destination, String departureDate, boolean refresh)
             throws IOException, InterruptedException {
         if (!configured()) {
             throw new IllegalStateException("Amadeus addon is not configured");
+        }
+
+        if (refresh) {
+            offerCache.clear();
         }
 
         var cachedOffers = offerCache.get(origin, destination, departureDate);

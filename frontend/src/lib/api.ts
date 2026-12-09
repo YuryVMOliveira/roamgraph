@@ -57,6 +57,7 @@ export async function searchRoutes(params: {
   preference?: string;
   providers?: string[];
   maxCostCents?: number;
+  refresh?: boolean;
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
   signal?: AbortSignal;
@@ -74,6 +75,7 @@ export async function searchRoutes(params: {
   if (params.preference) q.set("preference", params.preference);
   if (params.providers?.length) q.set("providers", params.providers.join(","));
   if (params.maxCostCents) q.set("maxCostCents", String(params.maxCostCents));
+  if (params.refresh) q.set("refresh", "true");
   return fetchJson(`/api/search?${q.toString()}`, params.signal);
 }
 
@@ -90,6 +92,7 @@ export async function exploreRoundTrips(params: {
   preference?: string;
   providers?: string[];
   maxCostCents?: number;
+  refresh?: boolean;
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
   signal?: AbortSignal;
@@ -110,6 +113,7 @@ export async function exploreRoundTrips(params: {
   if (params.preference) q.set("preference", params.preference);
   if (params.providers?.length) q.set("providers", params.providers.join(","));
   if (params.maxCostCents) q.set("maxCostCents", String(params.maxCostCents));
+  if (params.refresh) q.set("refresh", "true");
   return fetchJson(`/api/explore?${q.toString()}`, params.signal);
 }
 
@@ -126,6 +130,7 @@ export async function searchGateways(params: {
   preference?: string;
   providers?: string[];
   maxCostCents?: number;
+  refresh?: boolean;
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
   signal?: AbortSignal;
@@ -143,6 +148,7 @@ export async function searchGateways(params: {
   if (params.preference) q.set("preference", params.preference);
   if (params.providers?.length) q.set("providers", params.providers.join(","));
   if (params.maxCostCents) q.set("maxCostCents", String(params.maxCostCents));
+  if (params.refresh) q.set("refresh", "true");
   if (params.target) {
     q.set("target", params.target);
   } else if (params.lat !== undefined && params.lon !== undefined) {
@@ -162,6 +168,7 @@ export async function searchRegion(params: {
   preference?: string;
   providers?: string[];
   maxCostCents?: number;
+  refresh?: boolean;
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
   signal?: AbortSignal;
@@ -182,5 +189,6 @@ export async function searchRegion(params: {
   if (params.preference) q.set("preference", params.preference);
   if (params.providers?.length) q.set("providers", params.providers.join(","));
   if (params.maxCostCents) q.set("maxCostCents", String(params.maxCostCents));
+  if (params.refresh) q.set("refresh", "true");
   return fetchJson(`/api/region?${q.toString()}`, params.signal);
 }

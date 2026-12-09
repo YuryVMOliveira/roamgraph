@@ -277,6 +277,9 @@ public final class RouterTests {
         cache.put("BER", "MAD", "2026-12-05", List.of(offer));
         assert cache.get("BER", "MAD", "2026-12-05").orElseThrow().size() == 1
                 : "Amadeus offer must be returned from cache";
+        cache.clear();
+        assert cache.get("BER", "MAD", "2026-12-05").isEmpty()
+                : "Manual refresh must clear Amadeus offers";
         clock.advance(Duration.ofMinutes(16));
         assert cache.get("BER", "MAD", "2026-12-05").isEmpty()
                 : "Amadeus cached offer must expire after TTL";

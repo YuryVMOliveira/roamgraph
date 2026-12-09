@@ -126,8 +126,9 @@ public final class RoamGraphServer {
             if (!(provider instanceof AmadeusFlightProvider amadeus) || !amadeus.enabled()) {
                 throw new IllegalArgumentException("Amadeus addon is not configured");
             }
+            boolean refresh = Boolean.parseBoolean(q.getOrDefault("refresh", "false"));
             List<AmadeusFlightProvider.FlightOffer> offers =
-                    amadeus.search(origin, destination, departureDate);
+                    amadeus.search(origin, destination, departureDate, refresh);
             return JsonUtil.amadeusOffersToJson(offers);
         }));
 
@@ -243,8 +244,9 @@ public final class RoamGraphServer {
 
         String departureDate = q.getOrDefault("departStart", DEFAULT_OUT_START).substring(0, 10);
         try {
+            boolean refresh = Boolean.parseBoolean(q.getOrDefault("refresh", "false"));
             List<AmadeusFlightProvider.FlightOffer> offers =
-                    amadeus.search(originIata, destIata, departureDate);
+                    amadeus.search(originIata, destIata, departureDate, refresh);
             List<Itinerary> itineraries = new ArrayList<>();
             for (AmadeusFlightProvider.FlightOffer offer : offers) {
                 var from = graph.findByCode(offer.origin()).orElse(null);

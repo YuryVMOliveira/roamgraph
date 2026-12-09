@@ -81,6 +81,7 @@ export default function HomePage() {
   const [maxGroundMinutes, setMaxGroundMinutes] = useState(480);
   const [minAirportBufferMinutes, setMinAirportBufferMinutes] = useState(120);
   const [maxBudgetBrl, setMaxBudgetBrl] = useState(0);
+  const [refreshPrices, setRefreshPrices] = useState(false);
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [enabledProviderIds, setEnabledProviderIds] = useState<string[]>([]);
   const [transport, setTransport] = useState("ALL");
@@ -152,6 +153,7 @@ export default function HomePage() {
           preference,
           providers: enabledProviderIds,
           maxCostCents: maxBudgetBrl > 0 ? Math.round(maxBudgetBrl * 100) : undefined,
+          refresh: refreshPrices,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -174,6 +176,7 @@ export default function HomePage() {
           preference,
           providers: enabledProviderIds,
           maxCostCents: maxBudgetBrl > 0 ? Math.round(maxBudgetBrl * 100) : undefined,
+          refresh: refreshPrices,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -196,6 +199,7 @@ export default function HomePage() {
           preference,
           providers: enabledProviderIds,
           maxCostCents: maxBudgetBrl > 0 ? Math.round(maxBudgetBrl * 100) : undefined,
+          refresh: refreshPrices,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -215,6 +219,7 @@ export default function HomePage() {
           preference,
           providers: enabledProviderIds,
           maxCostCents: maxBudgetBrl > 0 ? Math.round(maxBudgetBrl * 100) : undefined,
+          refresh: refreshPrices,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -252,6 +257,7 @@ export default function HomePage() {
     returnEnd,
     returnLatestArrive,
     maxBudgetBrl,
+    refreshPrices,
     transport,
     preference,
     enabledProviderIds,
@@ -623,6 +629,17 @@ export default function HomePage() {
                 <option value="FASTEST">Mais rápido</option>
               </select>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/40 px-2.5 py-2">
+            <label className="text-slate-400">Atualizar preços externos</label>
+            <input
+              type="checkbox"
+              checked={refreshPrices}
+              onChange={(e) => setRefreshPrices(e.target.checked)}
+              className="accent-sky-400"
+              title="Ignora o cache de offers Amadeus nesta busca"
+            />
           </div>
 
           <div>

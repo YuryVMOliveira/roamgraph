@@ -27,6 +27,7 @@ O **RoamGraph** modela transporte aéreo e terrestre em um único **grafo multim
 - Limites para tempo terrestre, folga mínima antes de voos e orçamento máximo.
 - Filtro de transporte: todos, só ônibus, só trem, terrestre ou só voo.
 - Seleção de fontes de dados: addons habilitados podem ser incluídos ou excluídos da próxima busca.
+- Atualização manual de preços externos pelo checkbox “Atualizar preços externos” ou pelo parâmetro `refresh=true`.
 - Ordenação por melhor equilíbrio Pareto, mais barato ou mais rápido.
 - Presets dos cenários Berlin -> Madrid, Wroclaw, Marseille e Arica.
 - Busca interativa no mapa e seleção de aeroportos próximos por clique.
@@ -88,6 +89,7 @@ Parâmetros compartilhados de data:
 - `transport`: `ALL`, `BUS`, `TRAIN`, `GROUND` ou `FLIGHT`.
 - `preference`: `PARETO`, `CHEAPEST` ou `FASTEST`.
 - `maxCostCents`: custo máximo total em centavos. Ex.: `50000` limita a R$500,00.
+- `refresh`: use `true` para ignorar o cache Amadeus nesta consulta.
 
 A API valida datas, limites numéricos, raio, coordenadas e bounding boxes. Parâmetros inválidos retornam HTTP `400` com uma mensagem JSON explicativa.
 
