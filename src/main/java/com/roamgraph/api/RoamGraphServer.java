@@ -7,6 +7,8 @@ import com.roamgraph.graph.MultimodalGraph;
 import com.roamgraph.model.Itinerary;
 import com.roamgraph.model.Location;
 import com.roamgraph.model.TransportMode;
+import com.roamgraph.providers.ProviderRegistry;
+import com.roamgraph.providers.ProviderStatus;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -40,11 +42,17 @@ public final class RoamGraphServer {
 
     private final MultimodalGraph graph;
     private final ParetoRouter router;
+    private final ProviderRegistry providers;
     private HttpServer server;
 
     public RoamGraphServer(MultimodalGraph graph) {
+        this(graph, new ProviderRegistry());
+    }
+
+    public RoamGraphServer(MultimodalGraph graph, ProviderRegistry providers) {
         this.graph = graph;
         this.router = new ParetoRouter(graph);
+        this.providers = providers;
     }
 
     public static void main(String[] args) throws IOException {
@@ -62,6 +70,9 @@ public final class RoamGraphServer {
         server.createContext("/api/health", ex -> handle(ex, () ->
                 String.format(Locale.US, "{\"status\":\"ok\",\"nodes\":%d,\"edges\":%d}",
                         graph.nodeCount(), graph.edgeCount())));
+
+        server.createContext("/api/providers", ex -> handle(ex, () ->
+                JsonUtil.providersToJson(providers.statuses())));
 
         server.createContext("/api/locations", ex -> handle(ex, () -> {
             List<Location> all = new ArrayList<>(graph.nodeCount());

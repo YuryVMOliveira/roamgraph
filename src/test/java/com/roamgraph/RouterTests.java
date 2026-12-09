@@ -190,6 +190,11 @@ public final class RouterTests {
         assert health != null && health.statusCode() == 200 : "API health endpoint must return 200";
         assert health.body().contains("\"status\":\"ok\"") : "API health body must report ok";
 
+        HttpResponse<String> providers = get(client, base + "/api/providers");
+        assert providers.statusCode() == 200 : "Provider catalog endpoint must return 200";
+        assert providers.body().contains("\"id\":\"sample\"") : "Sample provider must be listed";
+        assert providers.body().contains("\"id\":\"amadeus\"") : "Amadeus provider addon must be discoverable";
+
         HttpResponse<String> bus = get(client, base
                 + "/api/search?origin=wroclaw&dest=prague&transport=BUS&preference=CHEAPEST"
                 + "&departStart=2026-12-05T05%3A00%3A00Z"

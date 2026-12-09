@@ -68,6 +68,7 @@ frontend/
 | `GET /api/explore` | Exploração e opções de ida e volta |
 | `GET /api/gateways` | Aeroportos alternativos por cidade ou coordenada |
 | `GET /api/region` | Destinos dentro de um bounding box |
+| `GET /api/providers` | Catálogo de addons e estado de configuração |
 
 Parâmetros compartilhados de data:
 
@@ -82,7 +83,19 @@ Parâmetros compartilhados de data:
 
 A API valida datas, limites numéricos, raio, coordenadas e bounding boxes. Parâmetros inválidos retornam HTTP `400` com uma mensagem JSON explicativa.
 
-A suíte `RouterTests` também inicia a API em uma porta temporária e verifica healthcheck, filtro de transporte e respostas HTTP `400`, encerrando o servidor ao final do teste.
+A suíte `RouterTests` também inicia a API em uma porta temporária e verifica healthcheck, filtro de transporte, catálogo de providers e respostas HTTP `400`, encerrando o servidor ao final do teste.
+
+## Addons de dados
+
+Os providers disponíveis são descobertos em `/api/providers`. Esta base inclui:
+
+- `sample`: sempre disponível, com dados demonstrativos.
+- `csv`: ativo quando `ROAMGRAPH_DATA_DIR` contém `locations.csv` e `edges.csv`.
+- `amadeus`: preparado para voos; exige `AMADEUS_CLIENT_ID` e `AMADEUS_CLIENT_SECRET`.
+- `flixbus`: reservado para integração comercial; exige `FLIXBUS_API_KEY`.
+- `gtfs`: preparado para feeds locais; exige `GTFS_DATA_DIR`.
+
+Um addon só aparece como habilitado quando suas credenciais ou arquivos estão presentes. As integrações externas não são chamadas até o respectivo adapter ser implementado.
 
 ## Dados estruturados
 

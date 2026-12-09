@@ -3,6 +3,7 @@ package com.roamgraph.api;
 import com.roamgraph.engine.ParetoRouter;
 import com.roamgraph.model.Itinerary;
 import com.roamgraph.model.Location;
+import com.roamgraph.providers.ProviderStatus;
 
 import java.util.List;
 import java.util.Locale;
@@ -122,6 +123,27 @@ public final class JsonUtil {
             sb.append(String.format(Locale.US, "\"totalCostBrl\":%.2f,", opt.totalCostBrl()));
             sb.append("\"outbound\":").append(itineraryToJson(opt.outbound())).append(',');
             sb.append("\"inbound\":").append(itineraryToJson(opt.inbound()));
+            sb.append('}');
+        }
+        return sb.append(']').toString();
+    }
+
+    public static String providersToJson(List<ProviderStatus> list) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) sb.append(',');
+            ProviderStatus provider = list.get(i);
+            sb.append('{');
+            sb.append("\"id\":").append(escape(provider.id())).append(',');
+            sb.append("\"name\":").append(escape(provider.name())).append(',');
+            sb.append("\"description\":").append(escape(provider.description())).append(',');
+            sb.append("\"transportModes\":[");
+            for (int m = 0; m < provider.transportModes().size(); m++) {
+                if (m > 0) sb.append(',');
+                sb.append(escape(provider.transportModes().get(m).name()));
+            }
+            sb.append("],\"configured\":").append(provider.configured());
+            sb.append(",\"enabled\":").append(provider.enabled());
             sb.append('}');
         }
         return sb.append(']').toString();
