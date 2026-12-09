@@ -1,0 +1,5 @@
+code,name,countryCode,lat,lon,type
+wroclaw,Wroclaw,PL,51.1079,17.0385,CITY
+prague,Prague,CZ,50.0755,14.4378,CITY
+WRO,Wroclaw Airport,PL,51.1027,16.8858,AIRPORT
+PRG,Prague Airport,CZ,50.1008,14.2600,AIRPORT

@@ -81,6 +81,17 @@ Parâmetros compartilhados de data:
 
 A API valida datas, limites numéricos, raio, coordenadas e bounding boxes. Parâmetros inválidos retornam HTTP `400` com uma mensagem JSON explicativa.
 
+## Dados estruturados
+
+Por padrão, o backend procura `data/locations.csv` e `data/edges.csv`. Outro diretório pode ser selecionado pela variável:
+
+```powershell
+$env:ROAMGRAPH_DATA_DIR="C:\caminho\para\os\csv"
+java -cp out com.roamgraph.api.RoamGraphServer 8080
+```
+
+Os formatos e um conjunto mínimo de exemplos estão documentados em [data/README.md](data/README.md). O diretório [data/examples](data/examples) não substitui automaticamente o dataset demonstrativo.
+
 ## Como compilar e executar
 
 ### 1. Motor e API REST (Java 21+)

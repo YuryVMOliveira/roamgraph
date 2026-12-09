@@ -1,6 +1,6 @@
 package com.roamgraph;
 
-import com.roamgraph.data.SampleData;
+import com.roamgraph.data.CsvGraphLoader;
 import com.roamgraph.engine.ParetoRouter;
 import com.roamgraph.engine.SearchOptions;
 import com.roamgraph.graph.MultimodalGraph;
@@ -16,7 +16,7 @@ public final class Main {
 
     public static void main(String[] args) {
         Locale.setDefault(Locale.US);
-        MultimodalGraph graph = SampleData.buildSampleGraph();
+        MultimodalGraph graph = CsvGraphLoader.loadConfiguredOrSample();
         ParetoRouter router = new ParetoRouter(graph);
 
         System.out.printf("Graph loaded: %d locations, %d scheduled edges%n%n",

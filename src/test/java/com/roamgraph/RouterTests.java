@@ -12,6 +12,11 @@ import com.roamgraph.spatial.SpatialIndex;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.io.IOException;
+
+import com.roamgraph.data.CsvGraphLoader;
 
 /**
  * Unit tests verifying Pareto dominance, transfer safety buffers, spatial KD-Tree queries,
@@ -27,6 +32,11 @@ public final class RouterTests {
         testCheapestGatewaysForMarseilleAndArica();
         testBoundingBoxAndMapPointSearch();
         testBusOnlyFilterAndCheapestPreference();
+        try {
+            testCsvGraphLoader();
+        } catch (IOException e) {
+            throw new AssertionError("CSV loader test failed", e);
+        }
         System.out.println("ALL TESTS PASSED.");
     }
 
@@ -146,6 +156,23 @@ public final class RouterTests {
         assert routes.stream().allMatch(it -> it.legs().stream()
                 .noneMatch(leg -> leg.mode() == TransportMode.FLIGHT || leg.mode() == TransportMode.TRAIN))
                 : "Bus-only mode must exclude flights and trains";
+    }
+
+    private static void testCsvGraphLoader() throws IOException {
+        Path dir = Files.createTempDirectory("roamgraph-csv-");
+        Path locations = dir.resolve("locations.csv");
+        Path edges = dir.resolve("edges.csv");
+
+        Files.writeString(locations, "code,name,countryCode,lat,lon,type\n"
+                + "A,Alpha City,BR,-23.5,-46.6,CITY\n"
+                + "B,\"Beta, City\",BR,-22.9,-47.1,CITY\n");
+        Files.writeString(edges, "from,to,departIsoUtc,arriveIsoUtc,costCents,mode,carrier\n"
+                + "A,B,2026-12-05T08:00:00Z,2026-12-05T10:00:00Z,4500,BUS,CSV Bus\n");
+
+        MultimodalGraph graph = CsvGraphLoader.load(locations, edges);
+        assert graph.nodeCount() == 2 : "CSV locations must create 2 nodes";
+        assert graph.edgeCount() == 1 : "CSV edges must create 1 edge";
+        assert graph.location(1).name().equals("Beta, City") : "CSV quoted names must be preserved";
     }
 
     private static void testBoundingBoxAndMapPointSearch() {

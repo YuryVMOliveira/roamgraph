@@ -1,6 +1,6 @@
 package com.roamgraph.api;
 
-import com.roamgraph.data.SampleData;
+import com.roamgraph.data.CsvGraphLoader;
 import com.roamgraph.engine.ParetoRouter;
 import com.roamgraph.engine.SearchOptions;
 import com.roamgraph.graph.MultimodalGraph;
@@ -49,7 +49,7 @@ public final class RoamGraphServer {
     public static void main(String[] args) throws IOException {
         Locale.setDefault(Locale.US);
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
-        MultimodalGraph graph = SampleData.buildSampleGraph();
+        MultimodalGraph graph = CsvGraphLoader.loadConfiguredOrSample();
         RoamGraphServer app = new RoamGraphServer(graph);
         app.start(port);
     }
