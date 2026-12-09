@@ -245,6 +245,7 @@ public final class RouterTests {
         Files.writeString(dir.resolve("routes.txt"), "route_id,route_short_name,route_long_name,route_type\nR1,Bus 1,Example Bus,3\n");
         Files.writeString(dir.resolve("trips.txt"), "route_id,service_id,trip_id\nR1,S1,T1\n");
         Files.writeString(dir.resolve("stop_times.txt"), "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,A,1\nT1,09:30:00,09:30:00,B,2\n");
+        Files.writeString(dir.resolve("calendar.txt"), "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nS1,0,0,0,0,0,1,0,20261201,20261231\n");
 
         GtfsDataProvider gtfs = new GtfsDataProvider(dir);
         assert gtfs.stops().size() == 2 : "GTFS fixture must load 2 stops";
@@ -253,6 +254,8 @@ public final class RouterTests {
         assert connections.getFirst().fromStopId().equals("A") : "Expected stop A";
         assert connections.getFirst().toStopId().equals("B") : "Expected stop B";
         assert connections.getFirst().mode() == TransportMode.BUS : "Route type 3 must be BUS";
+        var sunday = gtfs.connections(LocalDate.of(2026, 12, 6));
+        assert sunday.isEmpty() : "Service S1 must be inactive on Sunday";
     }
 
     private static void testCsvGraphLoader() throws IOException {

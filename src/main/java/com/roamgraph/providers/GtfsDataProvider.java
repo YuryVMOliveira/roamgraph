@@ -127,7 +127,7 @@ public final class GtfsDataProvider implements TravelDataProvider {
         List<GtfsConnection> connections = new ArrayList<>();
         for (Map.Entry<String, List<GtfsStopTime>> entry : timesByTrip.entrySet()) {
             GtfsTripMode trip = tripModes.get(entry.getKey());
-            if (trip == null) continue;
+            if (trip == null || !serviceActive(trip.serviceId(), serviceDate)) continue;
             List<GtfsStopTime> times = entry.getValue();
             times.sort(Comparator.comparingInt(GtfsStopTime::sequence));
             for (int i = 0; i < times.size() - 1; i++) {
@@ -170,8 +170,9 @@ public final class GtfsDataProvider implements TravelDataProvider {
             String[] row = rows.get(i);
             String tripId = value(row, headers, "trip_id");
             String routeId = value(row, headers, "route_id");
+            String serviceId = value(row, headers, "service_id");
             TransportMode mode = routes.getOrDefault(routeId, TransportMode.BUS);
-            trips.put(tripId, new GtfsTripMode(routeId, routeNames.getOrDefault(routeId, routeId), mode));
+            trips.put(tripId, new GtfsTripMode(routeId, serviceId, routeNames.getOrDefault(routeId, routeId), mode));
         }
         return trips;
     }
@@ -192,6 +193,65 @@ public final class GtfsDataProvider implements TravelDataProvider {
             modes.put(routeId, mode);
         }
         return modes;
+    }
+
+    private boolean serviceActive(String serviceId, LocalDate date) throws IOException {
+        Path calendarPath = dataDir.resolve("calendar.txt");
+        if (Files.isRegularFile(calendarPath)) {
+            List<String[]> rows = readCsv(calendarPath);
+            if (!rows.isEmpty()) {
+                Map<String, Integer> headers = headers(rows.getFirst());
+                for (int i = 1; i < rows.size(); i++) {
+                    String[] row = rows.get(i);
+                    if (!value(row, headers, "service_id").equals(serviceId)) continue;
+                    LocalDate start = parseGtfsDate(value(row, headers, "start_date"));
+                    LocalDate end = parseGtfsDate(value(row, headers, "end_date"));
+                    if (date.isBefore(start) || date.isAfter(end)) continue;
+                    int dayIndex = date.getDayOfWeek().getValue() - 1;
+                    String[] dayColumns = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"};
+                    if (value(row, headers, dayColumns[dayIndex]).equals("1")) {
+                        return calendarDateActive(serviceId, date, true);
+                    }
+                }
+            }
+        }
+
+        Path datesPath = dataDir.resolve("calendar_dates.txt");
+        if (Files.isRegularFile(datesPath)) {
+            List<String[]> rows = readCsv(datesPath);
+            if (!rows.isEmpty()) {
+                Map<String, Integer> headers = headers(rows.getFirst());
+                for (int i = 1; i < rows.size(); i++) {
+                    String[] row = rows.get(i);
+                    if (value(row, headers, "service_id").equals(serviceId)
+                            && parseGtfsDate(value(row, headers, "date")).equals(date)) {
+                        return value(row, headers, "exception_type").equals("1");
+                    }
+                }
+            }
+        }
+
+        return !Files.isRegularFile(calendarPath) && !Files.isRegularFile(datesPath);
+    }
+
+    private boolean calendarDateActive(String serviceId, LocalDate date, boolean defaultValue) throws IOException {
+        Path datesPath = dataDir.resolve("calendar_dates.txt");
+        if (!Files.isRegularFile(datesPath)) return defaultValue;
+        List<String[]> rows = readCsv(datesPath);
+        if (rows.isEmpty()) return defaultValue;
+        Map<String, Integer> headers = headers(rows.getFirst());
+        for (int i = 1; i < rows.size(); i++) {
+            String[] row = rows.get(i);
+            if (value(row, headers, "service_id").equals(serviceId)
+                    && parseGtfsDate(value(row, headers, "date")).equals(date)) {
+                return value(row, headers, "exception_type").equals("1");
+            }
+        }
+        return defaultValue;
+    }
+
+    private static LocalDate parseGtfsDate(String value) {
+        return LocalDate.parse(value.substring(0, 4) + "-" + value.substring(4, 6) + "-" + value.substring(6, 8));
     }
 
     private static String gtfsTimeToIso(LocalDate date, String gtfsTime) {
@@ -264,6 +324,6 @@ public final class GtfsDataProvider implements TravelDataProvider {
         return value == null || value.isBlank() ? null : Path.of(value);
     }
 
-    private record GtfsTripMode(String routeId, String routeName, TransportMode mode) {}
+    private record GtfsTripMode(String routeId, String serviceId, String routeName, TransportMode mode) {}
     private record GtfsStopTime(String tripId, String stopId, int sequence, String arrivalTime, String departureTime) {}
 }

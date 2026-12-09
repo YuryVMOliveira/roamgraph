@@ -107,7 +107,7 @@ java -cp out com.roamgraph.api.RoamGraphServer 8080
 Invoke-RestMethod "http://localhost:8080/api/providers/amadeus/search?origin=BER&destination=MAD&departureDate=2026-12-05"
 ```
 - `flixbus`: reservado para integração comercial; exige `FLIXBUS_API_KEY`.
-- `gtfs`: preparado para feeds locais; exige `GTFS_DATA_DIR` com `stops.txt`, `routes.txt`, `trips.txt` e `stop_times.txt`. Exemplo: `GET /api/providers/gtfs/connections?date=2026-12-05`.
+- `gtfs`: preparado para feeds locais; exige `GTFS_DATA_DIR` com `stops.txt`, `routes.txt`, `trips.txt` e `stop_times.txt`. Opcionalmente aceita `calendar.txt` e `calendar_dates.txt` para filtrar trips por data. Exemplo: `GET /api/providers/gtfs/connections?date=2026-12-05`.
 
 Um addon só aparece como habilitado quando suas credenciais ou arquivos estão presentes. As integrações externas não são chamadas até o respectivo adapter ser implementado.
 
