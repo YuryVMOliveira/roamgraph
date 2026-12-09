@@ -271,8 +271,9 @@ export default function TravelMap({
       circleSrc?.setData({ type: "FeatureCollection", features: [] });
     }
 
-    // Fit map bounds to active itinerary when switching routes
-    if (activeItinerary && activeItinerary.legs.length > 0) {
+    // Keep the user's viewport when exploring a map region. Route searches must not
+    // silently undo zoom or pan gestures.
+    if (mode !== "region" && activeItinerary && activeItinerary.legs.length > 0) {
       const bounds = new maplibregl.LngLatBounds();
       for (const leg of activeItinerary.legs) {
         bounds.extend([leg.from.lon, leg.from.lat]);

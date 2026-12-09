@@ -10,6 +10,7 @@ import com.roamgraph.model.LocationType;
 import com.roamgraph.model.TransportMode;
 import com.roamgraph.spatial.SpatialIndex;
 
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -25,6 +26,7 @@ public final class RouterTests {
         testWroclawExploreExcludesPolandAndIncludesGroundOnly();
         testCheapestGatewaysForMarseilleAndArica();
         testBoundingBoxAndMapPointSearch();
+        testBusOnlyFilterAndCheapestPreference();
         System.out.println("ALL TESTS PASSED.");
     }
 
@@ -128,6 +130,22 @@ public final class RouterTests {
         assert !aricaGateways.isEmpty();
         assert aricaGateways.getFirst().gatewayAirport().code().equals("IQQ")
                 : "Expected IQQ (Iquique) + bus to be cheapest gateway to Arica";
+    }
+
+    private static void testBusOnlyFilterAndCheapestPreference() {
+        MultimodalGraph graph = SampleData.buildSampleGraph();
+        ParetoRouter router = new ParetoRouter(graph);
+        SearchOptions opts = SearchOptions.builder("2026-12-05T05:00:00Z", "2026-12-05T14:00:00Z")
+                .latestArrive("2026-12-05T23:59:00Z")
+                .allowedModes(EnumSet.of(TransportMode.BUS, TransportMode.LOCAL_TRANSFER))
+                .preference(SearchOptions.SearchPreference.CHEAPEST)
+                .build();
+
+        List<Itinerary> routes = router.findBestRoutes("wroclaw", "prague", opts);
+        assert !routes.isEmpty() : "Expected at least one ground-only route";
+        assert routes.stream().allMatch(it -> it.legs().stream()
+                .noneMatch(leg -> leg.mode() == TransportMode.FLIGHT || leg.mode() == TransportMode.TRAIN))
+                : "Bus-only mode must exclude flights and trains";
     }
 
     private static void testBoundingBoxAndMapPointSearch() {

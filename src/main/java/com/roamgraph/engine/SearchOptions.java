@@ -1,6 +1,10 @@
 package com.roamgraph.engine;
 
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Set;
+
+import com.roamgraph.model.TransportMode;
 
 /**
  * Search constraints and transfer safety parameters for {@link ParetoRouter}.
@@ -15,8 +19,15 @@ public record SearchOptions(
         long minAirportTransferMinutes,
         long minGroundTransferMinutes,
         long maxCostCents,
-        int maxResultsPerDestination
+        int maxResultsPerDestination,
+        Set<TransportMode> allowedModes,
+        SearchPreference preference
 ) {
+    public enum SearchPreference {
+        PARETO,
+        CHEAPEST,
+        FASTEST
+    }
     public static Builder builder(String earliestDepartIsoUtc, String latestDepartIsoUtc) {
         return new Builder(
                 Instant.parse(earliestDepartIsoUtc).getEpochSecond() / 60L,
@@ -35,6 +46,8 @@ public record SearchOptions(
         private long minGroundTransferMinutes = 30;   // 30m buffer between ground legs
         private long maxCostCents = Long.MAX_VALUE;
         private int maxResultsPerDestination = 5;
+        private Set<TransportMode> allowedModes = EnumSet.allOf(TransportMode.class);
+        private SearchPreference preference = SearchPreference.PARETO;
 
         private Builder(long earliestDepartEpochMin, long latestDepartEpochMin) {
             this.earliestDepartEpochMin = earliestDepartEpochMin;
@@ -82,6 +95,19 @@ public record SearchOptions(
             return this;
         }
 
+        public Builder allowedModes(Set<TransportMode> allowedModes) {
+            if (allowedModes == null || allowedModes.isEmpty()) {
+                throw new IllegalArgumentException("At least one transport mode must be allowed");
+            }
+            this.allowedModes = EnumSet.copyOf(allowedModes);
+            return this;
+        }
+
+        public Builder preference(SearchPreference preference) {
+            this.preference = preference == null ? SearchPreference.PARETO : preference;
+            return this;
+        }
+
         public SearchOptions build() {
             return new SearchOptions(
                     earliestDepartEpochMin,
@@ -93,7 +119,9 @@ public record SearchOptions(
                     minAirportTransferMinutes,
                     minGroundTransferMinutes,
                     maxCostCents,
-                    maxResultsPerDestination
+                    maxResultsPerDestination,
+                    allowedModes,
+                    preference
             );
         }
     }

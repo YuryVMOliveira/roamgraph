@@ -103,7 +103,7 @@ public final class ParetoRouter {
         int originId = graph.requireId(originCode);
         int destId = graph.requireId(destCode);
         Map<Integer, List<Label>> settled = runMultiLabelSearch(originId, destId, options);
-        return extractFinalPareto(settled.getOrDefault(destId, List.of()), options.maxResultsPerDestination());
+        return extractFinalPareto(settled.getOrDefault(destId, List.of()), options.maxResultsPerDestination(), options);
     }
 
     /**
@@ -133,7 +133,7 @@ public final class ParetoRouter {
             if (excluded != null && excluded.equals(loc.countryCode())) {
                 continue;
             }
-            List<Itinerary> pareto = extractFinalPareto(entry.getValue(), options.maxResultsPerDestination());
+            List<Itinerary> pareto = extractFinalPareto(entry.getValue(), options.maxResultsPerDestination(), options);
             if (!pareto.isEmpty()) {
                 results.put(loc, pareto);
             }
@@ -254,7 +254,7 @@ public final class ParetoRouter {
 
         for (SpatialIndex.NearbyResult nearby : nearbyAirports) {
             int airportId = nearby.location().id();
-            List<Itinerary> pareto = extractFinalPareto(settled.getOrDefault(airportId, List.of()), 1);
+            List<Itinerary> pareto = extractFinalPareto(settled.getOrDefault(airportId, List.of()), 1, options);
             if (!pareto.isEmpty()) {
                 gateways.add(new GatewayOption(nearby.location(), nearby.distanceKm(), pareto.getFirst()));
             }
@@ -286,7 +286,7 @@ public final class ParetoRouter {
             if (loc.id() == originId) {
                 continue;
             }
-            List<Itinerary> pareto = extractFinalPareto(settled.getOrDefault(loc.id(), List.of()), 1);
+            List<Itinerary> pareto = extractFinalPareto(settled.getOrDefault(loc.id(), List.of()), 1, options);
             if (!pareto.isEmpty()) {
                 bestPerDest.add(pareto.getFirst());
             }
@@ -355,6 +355,9 @@ public final class ParetoRouter {
                 }
 
                 TransportMode mode = graph.mode(e);
+                if (!options.allowedModes().contains(mode)) {
+                    continue;
+                }
                 long requiredBuffer = 0L;
                 long actualBuffer = Long.MAX_VALUE;
 
@@ -464,23 +467,36 @@ public final class ParetoRouter {
      * At the final destination, arrival time no longer constrains onward transfers,
      * so we collapse labels to the clean 2D Pareto frontier (Total Cost vs Total Duration).
      */
-    private List<Itinerary> extractFinalPareto(List<Label> rawLabels, int limit) {
+    private List<Itinerary> extractFinalPareto(List<Label> rawLabels, int limit, SearchOptions options) {
         if (rawLabels.isEmpty()) {
             return List.of();
         }
         List<Label> sorted = new ArrayList<>(rawLabels);
-        sorted.sort(Comparator.comparingLong((Label l) -> l.costCents)
-                .thenComparingLong(Label::durationMinutes));
+        if (options.preference() == SearchOptions.SearchPreference.CHEAPEST) {
+            sorted.sort(Comparator.comparingLong((Label l) -> l.costCents)
+                    .thenComparingLong(Label::durationMinutes));
+        } else if (options.preference() == SearchOptions.SearchPreference.FASTEST) {
+            sorted.sort(Comparator.comparingLong(Label::durationMinutes)
+                    .thenComparingLong((Label l) -> l.costCents));
+        } else {
+            sorted.sort(Comparator.comparingLong((Label l) -> l.costCents)
+                    .thenComparingLong(Label::durationMinutes));
+        }
 
         List<Label> frontier = new ArrayList<>();
-        long bestDurationSoFar = Long.MAX_VALUE;
-        for (Label l : sorted) {
-            long dur = l.durationMinutes();
-            if (dur < bestDurationSoFar) {
+        if (options.preference() != SearchOptions.SearchPreference.PARETO) {
+            for (Label l : sorted) {
                 frontier.add(l);
-                bestDurationSoFar = dur;
-                if (frontier.size() >= limit) {
-                    break;
+                if (frontier.size() >= limit) break;
+            }
+        } else {
+            long bestDurationSoFar = Long.MAX_VALUE;
+            for (Label l : sorted) {
+                long dur = l.durationMinutes();
+                if (dur < bestDurationSoFar) {
+                    frontier.add(l);
+                    bestDurationSoFar = dur;
+                    if (frontier.size() >= limit) break;
                 }
             }
         }

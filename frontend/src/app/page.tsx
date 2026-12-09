@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bus,
   Compass,
@@ -29,6 +29,10 @@ import type {
 } from "@/types/roamgraph";
 
 type SearchMode = "point" | "explore" | "gateway" | "region";
+
+function toUtcIso(value: string): string {
+  return value.length === 16 ? `${value}:00Z` : value;
+}
 
 function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -71,6 +75,14 @@ export default function HomePage() {
   const [radiusKm, setRadiusKm] = useState(220);
   const [maxGroundMinutes, setMaxGroundMinutes] = useState(480);
   const [minAirportBufferMinutes, setMinAirportBufferMinutes] = useState(120);
+  const [transport, setTransport] = useState("ALL");
+  const [preference, setPreference] = useState("PARETO");
+  const [departStart, setDepartStart] = useState("2026-12-05T05:00");
+  const [departEnd, setDepartEnd] = useState("2026-12-05T14:00");
+  const [latestArrive, setLatestArrive] = useState("2026-12-05T23:59");
+  const [returnStart, setReturnStart] = useState("2026-12-09T06:00");
+  const [returnEnd, setReturnEnd] = useState("2026-12-10T16:00");
+  const [returnLatestArrive, setReturnLatestArrive] = useState("2026-12-10T23:59");
 
   const [clickedPoint, setClickedPoint] = useState<{
     lat: number;
@@ -88,7 +100,9 @@ export default function HomePage() {
 
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const searchControllerRef = useRef<AbortController | null>(null);
 
   const cities = useMemo(
     () => locations.filter((l) => l.type === "CITY"),
@@ -109,27 +123,48 @@ export default function HomePage() {
   }, []);
 
   const runSearch = useCallback(async () => {
+    searchControllerRef.current?.abort();
+    const controller = new AbortController();
+    searchControllerRef.current = controller;
     setLoading(true);
+    setHasSearched(false);
     setError(null);
     try {
       if (mode === "point") {
         const res = await searchRoutes({
           origin,
           dest,
+          departStart: toUtcIso(departStart),
+          departEnd: toUtcIso(departEnd),
+          latestArrive: toUtcIso(latestArrive),
+          transport,
+          preference,
           maxGroundMinutes,
           minAirportBufferMinutes,
+          signal: controller.signal,
         });
         setPointRoutes(res.routes);
+        setHasSearched(true);
         setActiveItinerary(res.routes[0] ?? null);
         setLatencyMs(res.latencyMs);
       } else if (mode === "explore") {
         const res = await exploreRoundTrips({
           origin,
           excludeCountry,
+          departStart: toUtcIso(departStart),
+          departEnd: toUtcIso(departEnd),
+          latestArrive: toUtcIso(latestArrive),
+          returnStart: toUtcIso(returnStart),
+          returnEnd: toUtcIso(returnEnd),
+          returnLatestArrive: toUtcIso(returnLatestArrive),
+          transport,
+          preference,
           maxGroundMinutes,
           minAirportBufferMinutes,
+          signal: controller.signal,
         });
         setExploreOptions(res.options);
+        setHasSearched(true);
         setActiveItinerary(res.options[0]?.outbound ?? null);
         setLatencyMs(res.latencyMs);
       } else if (mode === "gateway") {
@@ -139,27 +174,45 @@ export default function HomePage() {
           lat: clickedPoint?.lat,
           lon: clickedPoint?.lon,
           radiusKm,
+          departStart: toUtcIso(departStart),
+          departEnd: toUtcIso(departEnd),
+          latestArrive: toUtcIso(latestArrive),
+          transport,
+          preference,
           maxGroundMinutes,
           minAirportBufferMinutes,
+          signal: controller.signal,
         });
         setGatewayOptions(res.gateways);
+        setHasSearched(true);
         setActiveItinerary(res.gateways[0]?.fullItinerary ?? null);
         setLatencyMs(res.latencyMs);
       } else if (mode === "region" && currentBounds) {
         const res = await searchRegion({
           origin,
           bounds: currentBounds,
+          departStart: toUtcIso(departStart),
+          departEnd: toUtcIso(departEnd),
+          latestArrive: toUtcIso(latestArrive),
+          transport,
+          preference,
           maxGroundMinutes,
           minAirportBufferMinutes,
+          signal: controller.signal,
         });
         setRegionRoutes(res.routes);
+        setHasSearched(true);
         setActiveItinerary(res.routes[0] ?? null);
         setLatencyMs(res.latencyMs);
       }
     } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
       setError(e instanceof Error ? e.message : "Erro na busca");
     } finally {
-      setLoading(false);
+      if (searchControllerRef.current === controller) {
+        setLoading(false);
+        searchControllerRef.current = null;
+      }
     }
   }, [
     mode,
@@ -172,12 +225,20 @@ export default function HomePage() {
     currentBounds,
     maxGroundMinutes,
     minAirportBufferMinutes,
+    departStart,
+    departEnd,
+    latestArrive,
+    returnStart,
+    returnEnd,
+    returnLatestArrive,
+    transport,
+    preference,
   ]);
 
   useEffect(() => {
-    if (locations.length > 0 && mode !== "region") {
-      runSearch();
-    }
+    if (locations.length === 0 || mode === "region") return;
+    const timeout = window.setTimeout(runSearch, 300);
+    return () => window.clearTimeout(timeout);
   }, [locations.length, mode, origin, dest, targetCity, excludeCountry, runSearch]);
 
   const gatewayCenter = useMemo(() => {
@@ -195,10 +256,19 @@ export default function HomePage() {
       setMode("point");
       setOrigin("berlin");
       setDest("madrid");
+      setDepartStart("2026-12-05T05:00");
+      setDepartEnd("2026-12-05T14:00");
+      setLatestArrive("2026-12-05T23:59");
     } else if (preset === "wroclaw-dec") {
       setMode("explore");
       setOrigin("wroclaw");
       setExcludeCountry("PL");
+      setDepartStart("2026-12-05T05:00");
+      setDepartEnd("2026-12-05T14:00");
+      setLatestArrive("2026-12-05T23:59");
+      setReturnStart("2026-12-09T06:00");
+      setReturnEnd("2026-12-10T16:00");
+      setReturnLatestArrive("2026-12-10T23:59");
     } else if (preset === "marseille") {
       setMode("gateway");
       setOrigin("berlin");
@@ -390,6 +460,97 @@ export default function HomePage() {
             </p>
           )}
 
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label className="mb-1 block text-slate-400">Início da ida (UTC)</label>
+              <input
+                type="datetime-local"
+                value={departStart}
+                onChange={(e) => setDepartStart(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-slate-400">Fim da janela ida</label>
+              <input
+                type="datetime-local"
+                value={departEnd}
+                onChange={(e) => setDepartEnd(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="mb-1 block text-slate-400">Chegada máxima da ida</label>
+              <input
+                type="datetime-local"
+                value={latestArrive}
+                onChange={(e) => setLatestArrive(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+              />
+            </div>
+          </div>
+
+          {mode === "explore" && (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-slate-400">Início da volta</label>
+                <input
+                  type="datetime-local"
+                  value={returnStart}
+                  onChange={(e) => setReturnStart(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-400">Fim da volta</label>
+                <input
+                  type="datetime-local"
+                  value={returnEnd}
+                  onChange={(e) => setReturnEnd(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="mb-1 block text-slate-400">Chegada máxima da volta</label>
+                <input
+                  type="datetime-local"
+                  value={returnLatestArrive}
+                  onChange={(e) => setReturnLatestArrive(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="mb-1 block text-slate-400">Transporte</label>
+              <select
+                value={transport}
+                onChange={(e) => setTransport(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-slate-100"
+              >
+                <option value="ALL">Todos</option>
+                <option value="BUS">Só ônibus</option>
+                <option value="TRAIN">Só trem</option>
+                <option value="GROUND">Terrestre</option>
+                <option value="FLIGHT">Só voo</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-slate-400">Ordenar por</label>
+              <select
+                value={preference}
+                onChange={(e) => setPreference(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-slate-100"
+              >
+                <option value="PARETO">Melhor equilíbrio</option>
+                <option value="CHEAPEST">Mais barato</option>
+                <option value="FASTEST">Mais rápido</option>
+              </select>
+            </div>
+          </div>
+
           {/* Algorithmic constraints */}
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
@@ -451,6 +612,17 @@ export default function HomePage() {
 
         {/* Results Feed */}
         <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
+          {hasSearched && !loading && !error && (
+            ((mode === "point" && pointRoutes.length === 0) ||
+              (mode === "explore" && exploreOptions.length === 0) ||
+              (mode === "gateway" && gatewayOptions.length === 0) ||
+              (mode === "region" && regionRoutes.length === 0)) && (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                Nenhuma rota encontrada com estes filtros e datas. Tente ampliar o período,
+                aumentar o raio ou mudar o transporte.
+              </div>
+            )
+          )}
           {mode === "point" &&
             pointRoutes.map((it, idx) => (
               <ItineraryCard

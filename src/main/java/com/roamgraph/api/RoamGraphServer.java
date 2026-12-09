@@ -6,6 +6,7 @@ import com.roamgraph.engine.SearchOptions;
 import com.roamgraph.graph.MultimodalGraph;
 import com.roamgraph.model.Itinerary;
 import com.roamgraph.model.Location;
+import com.roamgraph.model.TransportMode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -14,11 +15,15 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 
 /**
@@ -94,15 +99,15 @@ public final class RoamGraphServer {
         server.createContext("/api/gateways", ex -> handle(ex, () -> {
             Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
             String origin = requireParam(q, "origin");
-            double radiusKm = Double.parseDouble(q.getOrDefault("radiusKm", "250"));
+            double radiusKm = parseDoubleBound(q, "radiusKm", 250.0, 50.0, 400.0);
             SearchOptions opts = buildOutboundOptions(q);
             long t0 = System.nanoTime();
             List<ParetoRouter.GatewayOption> gateways;
             if (q.containsKey("target")) {
                 gateways = router.findCheapestGateways(origin, q.get("target"), radiusKm, opts);
             } else {
-                double lat = Double.parseDouble(requireParam(q, "lat"));
-                double lon = Double.parseDouble(requireParam(q, "lon"));
+                double lat = parseCoordinate(requireParam(q, "lat"), -90.0, 90.0, "lat");
+                double lon = parseCoordinate(requireParam(q, "lon"), -180.0, 180.0, "lon");
                 gateways = router.findCheapestAirportsNearPoint(origin, lat, lon, radiusKm, opts);
             }
             double ms = (System.nanoTime() - t0) / 1_000_000.0;
@@ -113,10 +118,13 @@ public final class RoamGraphServer {
         server.createContext("/api/region", ex -> handle(ex, () -> {
             Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
             String origin = requireParam(q, "origin");
-            double minLat = Double.parseDouble(requireParam(q, "minLat"));
-            double maxLat = Double.parseDouble(requireParam(q, "maxLat"));
-            double minLon = Double.parseDouble(requireParam(q, "minLon"));
-            double maxLon = Double.parseDouble(requireParam(q, "maxLon"));
+            double minLat = parseCoordinate(requireParam(q, "minLat"), -90.0, 90.0, "minLat");
+            double maxLat = parseCoordinate(requireParam(q, "maxLat"), -90.0, 90.0, "maxLat");
+            double minLon = parseCoordinate(requireParam(q, "minLon"), -180.0, 180.0, "minLon");
+            double maxLon = parseCoordinate(requireParam(q, "maxLon"), -180.0, 180.0, "maxLon");
+            if (minLat >= maxLat || minLon >= maxLon) {
+                throw new IllegalArgumentException("Invalid bounding box: minimum coordinates must be lower than maximum coordinates");
+            }
             SearchOptions opts = buildOutboundOptions(q);
             long t0 = System.nanoTime();
             List<Itinerary> routes = router.exploreInBoundingBox(origin, minLat, maxLat, minLon, maxLon, opts);
@@ -167,29 +175,115 @@ public final class RoamGraphServer {
     }
 
     private static SearchOptions buildOutboundOptions(Map<String, String> q) {
-        String start = q.getOrDefault("departStart", DEFAULT_OUT_START);
-        String end = q.getOrDefault("departEnd", DEFAULT_OUT_END);
-        String arrive = q.getOrDefault("latestArrive", DEFAULT_OUT_ARRIVE);
-        long maxGround = Long.parseLong(q.getOrDefault("maxGroundMinutes", "480"));
-        long minBuffer = Long.parseLong(q.getOrDefault("minAirportBufferMinutes", "120"));
+        String start = parseIsoInstant(q, "departStart", DEFAULT_OUT_START);
+        String end = parseIsoInstant(q, "departEnd", DEFAULT_OUT_END);
+        String arrive = parseIsoInstant(q, "latestArrive", DEFAULT_OUT_ARRIVE);
+        validateWindow(start, end, arrive);
+        long maxGround = parseLongBound(q, "maxGroundMinutes", 480L, 60L, 960L);
+        long minBuffer = parseLongBound(q, "minAirportBufferMinutes", 120L, 30L, 360L);
         return SearchOptions.builder(start, end)
                 .latestArrive(arrive)
                 .maxGroundMinutes(maxGround)
                 .minAirportTransferMinutes(minBuffer)
+                .allowedModes(parseAllowedModes(q))
+                .preference(parsePreference(q))
                 .build();
     }
 
     private static SearchOptions buildInboundOptions(Map<String, String> q) {
-        String start = q.getOrDefault("returnStart", DEFAULT_IN_START);
-        String end = q.getOrDefault("returnEnd", DEFAULT_IN_END);
-        String arrive = q.getOrDefault("returnLatestArrive", DEFAULT_IN_ARRIVE);
-        long maxGround = Long.parseLong(q.getOrDefault("maxGroundMinutes", "480"));
-        long minBuffer = Long.parseLong(q.getOrDefault("minAirportBufferMinutes", "120"));
+        String start = parseIsoInstant(q, "returnStart", DEFAULT_IN_START);
+        String end = parseIsoInstant(q, "returnEnd", DEFAULT_IN_END);
+        String arrive = parseIsoInstant(q, "returnLatestArrive", DEFAULT_IN_ARRIVE);
+        validateWindow(start, end, arrive);
+        long maxGround = parseLongBound(q, "maxGroundMinutes", 480L, 60L, 960L);
+        long minBuffer = parseLongBound(q, "minAirportBufferMinutes", 120L, 30L, 360L);
         return SearchOptions.builder(start, end)
                 .latestArrive(arrive)
                 .maxGroundMinutes(maxGround)
                 .minAirportTransferMinutes(minBuffer)
+                .allowedModes(parseAllowedModes(q))
+                .preference(parsePreference(q))
                 .build();
+    }
+
+    private static String parseIsoInstant(Map<String, String> q, String name, String defaultValue) {
+        String value = q.getOrDefault(name, defaultValue);
+        try {
+            Instant.parse(value);
+            return value;
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Invalid ISO-8601 UTC date for " + name + ": " + value);
+        }
+    }
+
+    private static void validateWindow(String start, String end, String latestArrive) {
+        Instant startInstant = Instant.parse(start);
+        Instant endInstant = Instant.parse(end);
+        Instant arriveInstant = Instant.parse(latestArrive);
+        if (startInstant.isAfter(endInstant)) {
+            throw new IllegalArgumentException("Departure window start must be before or equal to departure window end");
+        }
+        if (endInstant.isAfter(arriveInstant)) {
+            throw new IllegalArgumentException("Latest arrival must be after the departure window end");
+        }
+    }
+
+    private static long parseLongBound(Map<String, String> q, String name, long defaultValue, long min, long max) {
+        try {
+            long value = Long.parseLong(q.getOrDefault(name, Long.toString(defaultValue)));
+            if (value < min || value > max) {
+                throw new IllegalArgumentException("Parameter " + name + " must be between " + min + " and " + max);
+            }
+            return value;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid numeric value for " + name);
+        }
+    }
+
+    private static double parseDoubleBound(Map<String, String> q, String name, double defaultValue, double min, double max) {
+        try {
+            double value = Double.parseDouble(q.getOrDefault(name, Double.toString(defaultValue)));
+            if (!Double.isFinite(value) || value < min || value > max) {
+                throw new IllegalArgumentException("Parameter " + name + " must be between " + min + " and " + max);
+            }
+            return value;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid numeric value for " + name);
+        }
+    }
+
+    private static double parseCoordinate(String value, double min, double max, String name) {
+        try {
+            double coordinate = Double.parseDouble(value);
+            if (!Double.isFinite(coordinate) || coordinate < min || coordinate > max) {
+                throw new IllegalArgumentException("Parameter " + name + " must be between " + min + " and " + max);
+            }
+            return coordinate;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid coordinate for " + name);
+        }
+    }
+
+    private static Set<TransportMode> parseAllowedModes(Map<String, String> q) {
+        String filter = q.getOrDefault("transport", "ALL").toUpperCase();
+        return switch (filter) {
+            case "BUS" -> EnumSet.of(TransportMode.BUS, TransportMode.LOCAL_TRANSFER);
+            case "TRAIN" -> EnumSet.of(TransportMode.TRAIN, TransportMode.LOCAL_TRANSFER);
+            case "GROUND" -> EnumSet.of(TransportMode.BUS, TransportMode.TRAIN, TransportMode.LOCAL_TRANSFER);
+            case "FLIGHT" -> EnumSet.of(TransportMode.FLIGHT, TransportMode.LOCAL_TRANSFER);
+            case "ALL" -> EnumSet.allOf(TransportMode.class);
+            default -> throw new IllegalArgumentException("Invalid transport filter: " + filter);
+        };
+    }
+
+    private static SearchOptions.SearchPreference parsePreference(Map<String, String> q) {
+        String value = q.getOrDefault("preference", "PARETO").toUpperCase();
+        return switch (value) {
+            case "CHEAPEST" -> SearchOptions.SearchPreference.CHEAPEST;
+            case "FASTEST" -> SearchOptions.SearchPreference.FASTEST;
+            case "PARETO" -> SearchOptions.SearchPreference.PARETO;
+            default -> throw new IllegalArgumentException("Invalid search preference: " + value);
+        };
     }
 
     private static Map<String, String> parseQuery(String rawQuery) {

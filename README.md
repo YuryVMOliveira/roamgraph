@@ -20,6 +20,21 @@ O **RoamGraph** modela transporte aéreo e terrestre em um único **grafo multim
   2. **Exploratório (`Origin -> Qualquer País/Região`)**: Ex. *"Estou em Wrocław de 5 a 10 de dezembro, quero algo barato em outro país"* (considerando tanto rotas 100% terrestres quanto multimodais).
   3. **Cheapest Gateway (`Qual aeroporto mais barato para chegar em X`)**: Ex. ranqueia aeroportos num raio de Marselha ou Arica já somando o trecho terrestre final.
 
+## Recursos da Interface Atual
+
+- Janelas de ida configuráveis com início, fim e chegada máxima.
+- Janelas de volta para o modo exploratório ida e volta.
+- Limites para tempo terrestre e folga mínima antes de voos.
+- Filtro de transporte: todos, só ônibus, só trem, terrestre ou só voo.
+- Ordenação por melhor equilíbrio Pareto, mais barato ou mais rápido.
+- Presets dos cenários Berlin -> Madrid, Wroclaw, Marseille e Arica.
+- Busca interativa no mapa e seleção de aeroportos próximos por clique.
+- O mapa preserva zoom e posição durante buscas por região; o ajuste automático só ocorre ao selecionar uma rota.
+- Cancelamento de consultas obsoletas e debounce das buscas automáticas no frontend.
+- Medição da latência efetiva do motor Java em cada resposta.
+
+> A data atual padrão continua ancorada nos cenários demonstrativos de dezembro de 2026. Os dados de `SampleData` são fictícios/representativos e precisam ser substituidos por dados comerciais reais antes de uso produtivo.
+
 ## Estrutura do Projeto
 
 ```text
@@ -41,6 +56,30 @@ frontend/
     lib/         # Cliente tipado da API Java
     types/       # Tipos TypeScript do domínio
 ```
+
+## API REST
+
+| Endpoint | Uso |
+|---|---|
+| `GET /api/health` | Estado do grafo e contagem de nós/arestas |
+| `GET /api/locations` | Lista de cidades e aeroportos disponíveis |
+| `GET /api/search` | Busca ponto a ponto |
+| `GET /api/explore` | Exploração e opções de ida e volta |
+| `GET /api/gateways` | Aeroportos alternativos por cidade ou coordenada |
+| `GET /api/region` | Destinos dentro de um bounding box |
+
+Parâmetros compartilhados de data:
+
+- `departStart`: início da janela de partida da ida (ISO-8601 UTC).
+- `departEnd`: fim da janela de partida da ida.
+- `latestArrive`: chegada máxima permitida na ida.
+- `returnStart`, `returnEnd`, `returnLatestArrive`: janela equivalente da volta no modo exploratório.
+- `maxGroundMinutes`: tempo máximo acumulado em deslocamento terrestre.
+- `minAirportBufferMinutes`: folga mínima exigida antes de um voo.
+- `transport`: `ALL`, `BUS`, `TRAIN`, `GROUND` ou `FLIGHT`.
+- `preference`: `PARETO`, `CHEAPEST` ou `FASTEST`.
+
+A API valida datas, limites numéricos, raio, coordenadas e bounding boxes. Parâmetros inválidos retornam HTTP `400` com uma mensagem JSON explicativa.
 
 ## Como compilar e executar
 

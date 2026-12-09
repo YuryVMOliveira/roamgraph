@@ -9,8 +9,8 @@ import type {
 const API_BASE =
   process.env.NEXT_PUBLIC_ROAMGRAPH_API ?? "http://localhost:8080";
 
-async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store" });
+async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, { cache: "no-store", signal });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error(err.error || `HTTP ${res.status}`);
@@ -33,8 +33,14 @@ export async function getLocations(): Promise<LocationNode[]> {
 export async function searchRoutes(params: {
   origin: string;
   dest: string;
+  departStart?: string;
+  departEnd?: string;
+  latestArrive?: string;
+  transport?: string;
+  preference?: string;
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
+  signal?: AbortSignal;
 }): Promise<{ latencyMs: number; routes: Itinerary[] }> {
   const q = new URLSearchParams({
     origin: params.origin,
@@ -42,14 +48,28 @@ export async function searchRoutes(params: {
     maxGroundMinutes: String(params.maxGroundMinutes),
     minAirportBufferMinutes: String(params.minAirportBufferMinutes),
   });
-  return fetchJson(`/api/search?${q.toString()}`);
+  if (params.departStart) q.set("departStart", params.departStart);
+  if (params.departEnd) q.set("departEnd", params.departEnd);
+  if (params.latestArrive) q.set("latestArrive", params.latestArrive);
+  if (params.transport) q.set("transport", params.transport);
+  if (params.preference) q.set("preference", params.preference);
+  return fetchJson(`/api/search?${q.toString()}`, params.signal);
 }
 
 export async function exploreRoundTrips(params: {
   origin: string;
   excludeCountry: string;
+  departStart?: string;
+  departEnd?: string;
+  latestArrive?: string;
+  returnStart?: string;
+  returnEnd?: string;
+  returnLatestArrive?: string;
+  transport?: string;
+  preference?: string;
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
+  signal?: AbortSignal;
 }): Promise<{ latencyMs: number; options: RoundTripOption[] }> {
   const q = new URLSearchParams({
     origin: params.origin,
@@ -57,7 +77,15 @@ export async function exploreRoundTrips(params: {
     maxGroundMinutes: String(params.maxGroundMinutes),
     minAirportBufferMinutes: String(params.minAirportBufferMinutes),
   });
-  return fetchJson(`/api/explore?${q.toString()}`);
+  if (params.departStart) q.set("departStart", params.departStart);
+  if (params.departEnd) q.set("departEnd", params.departEnd);
+  if (params.latestArrive) q.set("latestArrive", params.latestArrive);
+  if (params.returnStart) q.set("returnStart", params.returnStart);
+  if (params.returnEnd) q.set("returnEnd", params.returnEnd);
+  if (params.returnLatestArrive) q.set("returnLatestArrive", params.returnLatestArrive);
+  if (params.transport) q.set("transport", params.transport);
+  if (params.preference) q.set("preference", params.preference);
+  return fetchJson(`/api/explore?${q.toString()}`, params.signal);
 }
 
 export async function searchGateways(params: {
@@ -66,8 +94,14 @@ export async function searchGateways(params: {
   lat?: number;
   lon?: number;
   radiusKm: number;
+  departStart?: string;
+  departEnd?: string;
+  latestArrive?: string;
+  transport?: string;
+  preference?: string;
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
+  signal?: AbortSignal;
 }): Promise<{ latencyMs: number; gateways: GatewayOption[] }> {
   const q = new URLSearchParams({
     origin: params.origin,
@@ -75,20 +109,31 @@ export async function searchGateways(params: {
     maxGroundMinutes: String(params.maxGroundMinutes),
     minAirportBufferMinutes: String(params.minAirportBufferMinutes),
   });
+  if (params.departStart) q.set("departStart", params.departStart);
+  if (params.departEnd) q.set("departEnd", params.departEnd);
+  if (params.latestArrive) q.set("latestArrive", params.latestArrive);
+  if (params.transport) q.set("transport", params.transport);
+  if (params.preference) q.set("preference", params.preference);
   if (params.target) {
     q.set("target", params.target);
   } else if (params.lat !== undefined && params.lon !== undefined) {
     q.set("lat", String(params.lat));
     q.set("lon", String(params.lon));
   }
-  return fetchJson(`/api/gateways?${q.toString()}`);
+  return fetchJson(`/api/gateways?${q.toString()}`, params.signal);
 }
 
 export async function searchRegion(params: {
   origin: string;
   bounds: MapBounds;
+  departStart?: string;
+  departEnd?: string;
+  latestArrive?: string;
+  transport?: string;
+  preference?: string;
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
+  signal?: AbortSignal;
 }): Promise<{ latencyMs: number; routes: Itinerary[] }> {
   const q = new URLSearchParams({
     origin: params.origin,
@@ -99,5 +144,10 @@ export async function searchRegion(params: {
     maxGroundMinutes: String(params.maxGroundMinutes),
     minAirportBufferMinutes: String(params.minAirportBufferMinutes),
   });
-  return fetchJson(`/api/region?${q.toString()}`);
+  if (params.departStart) q.set("departStart", params.departStart);
+  if (params.departEnd) q.set("departEnd", params.departEnd);
+  if (params.latestArrive) q.set("latestArrive", params.latestArrive);
+  if (params.transport) q.set("transport", params.transport);
+  if (params.preference) q.set("preference", params.preference);
+  return fetchJson(`/api/region?${q.toString()}`, params.signal);
 }
