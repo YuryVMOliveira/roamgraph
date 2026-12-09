@@ -26,6 +26,7 @@ O **RoamGraph** modela transporte aéreo e terrestre em um único **grafo multim
 - Janelas de volta para o modo exploratório ida e volta.
 - Limites para tempo terrestre e folga mínima antes de voos.
 - Filtro de transporte: todos, só ônibus, só trem, terrestre ou só voo.
+- Seleção de fontes de dados: addons habilitados podem ser incluídos ou excluídos da próxima busca.
 - Ordenação por melhor equilíbrio Pareto, mais barato ou mais rápido.
 - Presets dos cenários Berlin -> Madrid, Wroclaw, Marseille e Arica.
 - Busca interativa no mapa e seleção de aeroportos próximos por clique.

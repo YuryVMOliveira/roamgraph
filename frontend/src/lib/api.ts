@@ -4,6 +4,7 @@ import type {
   LocationNode,
   MapBounds,
   RoundTripOption,
+  ProviderStatus,
 } from "@/types/roamgraph";
 
 const API_BASE =
@@ -26,6 +27,10 @@ export async function getHealth(): Promise<{
   return fetchJson("/api/health");
 }
 
+export async function getProviders(): Promise<ProviderStatus[]> {
+  return fetchJson("/api/providers");
+}
+
 export async function getLocations(): Promise<LocationNode[]> {
   return fetchJson("/api/locations");
 }
@@ -38,6 +43,7 @@ export async function searchRoutes(params: {
   latestArrive?: string;
   transport?: string;
   preference?: string;
+  providers?: string[];
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
   signal?: AbortSignal;
@@ -53,6 +59,7 @@ export async function searchRoutes(params: {
   if (params.latestArrive) q.set("latestArrive", params.latestArrive);
   if (params.transport) q.set("transport", params.transport);
   if (params.preference) q.set("preference", params.preference);
+  if (params.providers?.length) q.set("providers", params.providers.join(","));
   return fetchJson(`/api/search?${q.toString()}`, params.signal);
 }
 
@@ -67,6 +74,7 @@ export async function exploreRoundTrips(params: {
   returnLatestArrive?: string;
   transport?: string;
   preference?: string;
+  providers?: string[];
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
   signal?: AbortSignal;
@@ -85,6 +93,7 @@ export async function exploreRoundTrips(params: {
   if (params.returnLatestArrive) q.set("returnLatestArrive", params.returnLatestArrive);
   if (params.transport) q.set("transport", params.transport);
   if (params.preference) q.set("preference", params.preference);
+  if (params.providers?.length) q.set("providers", params.providers.join(","));
   return fetchJson(`/api/explore?${q.toString()}`, params.signal);
 }
 
@@ -99,6 +108,7 @@ export async function searchGateways(params: {
   latestArrive?: string;
   transport?: string;
   preference?: string;
+  providers?: string[];
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
   signal?: AbortSignal;
@@ -114,6 +124,7 @@ export async function searchGateways(params: {
   if (params.latestArrive) q.set("latestArrive", params.latestArrive);
   if (params.transport) q.set("transport", params.transport);
   if (params.preference) q.set("preference", params.preference);
+  if (params.providers?.length) q.set("providers", params.providers.join(","));
   if (params.target) {
     q.set("target", params.target);
   } else if (params.lat !== undefined && params.lon !== undefined) {
@@ -131,6 +142,7 @@ export async function searchRegion(params: {
   latestArrive?: string;
   transport?: string;
   preference?: string;
+  providers?: string[];
   maxGroundMinutes: number;
   minAirportBufferMinutes: number;
   signal?: AbortSignal;
@@ -149,5 +161,6 @@ export async function searchRegion(params: {
   if (params.latestArrive) q.set("latestArrive", params.latestArrive);
   if (params.transport) q.set("transport", params.transport);
   if (params.preference) q.set("preference", params.preference);
+  if (params.providers?.length) q.set("providers", params.providers.join(","));
   return fetchJson(`/api/region?${q.toString()}`, params.signal);
 }

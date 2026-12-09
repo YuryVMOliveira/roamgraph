@@ -208,6 +208,10 @@ public final class RouterTests {
                 + "&departEnd=2026-12-05T14%3A00%3A00Z");
         assert invalid.statusCode() == 400 : "Invalid date window must return 400";
 
+        HttpResponse<String> unknownProvider = get(client, base
+                + "/api/search?origin=wroclaw&dest=prague&providers=unknown");
+        assert unknownProvider.statusCode() == 400 : "Unknown provider id must return 400";
+
         app.stop();
         serverThread.join(1000);
     }

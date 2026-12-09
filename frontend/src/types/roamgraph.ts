@@ -2,6 +2,15 @@ export type LocationType = "CITY" | "AIRPORT" | "GROUND_HUB";
 
 export type TransportMode = "FLIGHT" | "BUS" | "TRAIN" | "LOCAL_TRANSFER";
 
+export interface ProviderStatus {
+  id: string;
+  name: string;
+  description: string;
+  transportModes: TransportMode[];
+  configured: boolean;
+  enabled: boolean;
+}
+
 export interface LocationNode {
   id: number;
   code: string;

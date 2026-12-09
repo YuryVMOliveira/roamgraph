@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.concurrent.Executors;
 
 /**
@@ -197,6 +198,7 @@ public final class RoamGraphServer {
         String end = parseIsoInstant(q, "departEnd", DEFAULT_OUT_END);
         String arrive = parseIsoInstant(q, "latestArrive", DEFAULT_OUT_ARRIVE);
         validateWindow(start, end, arrive);
+        parseProviders(q);
         long maxGround = parseLongBound(q, "maxGroundMinutes", 480L, 60L, 960L);
         long minBuffer = parseLongBound(q, "minAirportBufferMinutes", 120L, 30L, 360L);
         return SearchOptions.builder(start, end)
@@ -213,6 +215,7 @@ public final class RoamGraphServer {
         String end = parseIsoInstant(q, "returnEnd", DEFAULT_IN_END);
         String arrive = parseIsoInstant(q, "returnLatestArrive", DEFAULT_IN_ARRIVE);
         validateWindow(start, end, arrive);
+        parseProviders(q);
         long maxGround = parseLongBound(q, "maxGroundMinutes", 480L, 60L, 960L);
         long minBuffer = parseLongBound(q, "minAirportBufferMinutes", 120L, 30L, 360L);
         return SearchOptions.builder(start, end)
@@ -292,6 +295,26 @@ public final class RoamGraphServer {
             case "ALL" -> EnumSet.allOf(TransportMode.class);
             default -> throw new IllegalArgumentException("Invalid transport filter: " + filter);
         };
+    }
+
+    private static Set<String> parseProviders(Map<String, String> q) {
+        Set<String> known = Set.of("sample", "csv", "amadeus", "flixbus", "gtfs");
+        String value = q.get("providers");
+        if (value == null || value.isBlank()) {
+            return Set.of("sample");
+        }
+        Set<String> selected = new LinkedHashSet<>();
+        for (String id : value.split(",")) {
+            String normalized = id.trim().toLowerCase();
+            if (!known.contains(normalized)) {
+                throw new IllegalArgumentException("Invalid provider id: " + normalized);
+            }
+            selected.add(normalized);
+        }
+        if (selected.isEmpty()) {
+            throw new IllegalArgumentException("At least one provider must be selected");
+        }
+        return selected;
     }
 
     private static SearchOptions.SearchPreference parsePreference(Map<String, String> q) {

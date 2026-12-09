@@ -16,6 +16,7 @@ import {
   exploreRoundTrips,
   getHealth,
   getLocations,
+  getProviders,
   searchGateways,
   searchRegion,
   searchRoutes,
@@ -25,6 +26,7 @@ import type {
   Itinerary,
   LocationNode,
   MapBounds,
+  ProviderStatus,
   RoundTripOption,
 } from "@/types/roamgraph";
 
@@ -75,6 +77,8 @@ export default function HomePage() {
   const [radiusKm, setRadiusKm] = useState(220);
   const [maxGroundMinutes, setMaxGroundMinutes] = useState(480);
   const [minAirportBufferMinutes, setMinAirportBufferMinutes] = useState(120);
+  const [providers, setProviders] = useState<ProviderStatus[]>([]);
+  const [enabledProviderIds, setEnabledProviderIds] = useState<string[]>([]);
   const [transport, setTransport] = useState("ALL");
   const [preference, setPreference] = useState("PARETO");
   const [departStart, setDepartStart] = useState("2026-12-05T05:00");
@@ -110,10 +114,12 @@ export default function HomePage() {
   );
 
   useEffect(() => {
-    Promise.all([getHealth(), getLocations()])
-      .then(([h, locs]) => {
+    Promise.all([getHealth(), getLocations(), getProviders()])
+      .then(([h, locs, providerList]) => {
         setHealth({ nodes: h.nodes, edges: h.edges });
         setLocations(locs);
+        setProviders(providerList);
+        setEnabledProviderIds(providerList.filter((provider) => provider.enabled).map((provider) => provider.id));
       })
       .catch((e) => {
         setError(
@@ -159,6 +165,7 @@ export default function HomePage() {
           returnLatestArrive: toUtcIso(returnLatestArrive),
           transport,
           preference,
+          providers: enabledProviderIds,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -179,6 +186,7 @@ export default function HomePage() {
           latestArrive: toUtcIso(latestArrive),
           transport,
           preference,
+          providers: enabledProviderIds,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -196,6 +204,7 @@ export default function HomePage() {
           latestArrive: toUtcIso(latestArrive),
           transport,
           preference,
+          providers: enabledProviderIds,
           maxGroundMinutes,
           minAirportBufferMinutes,
           signal: controller.signal,
@@ -233,6 +242,7 @@ export default function HomePage() {
     returnLatestArrive,
     transport,
     preference,
+    enabledProviderIds,
   ]);
 
   useEffect(() => {
@@ -518,6 +528,43 @@ export default function HomePage() {
                   onChange={(e) => setReturnLatestArrive(e.target.value)}
                   className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100"
                 />
+              </div>
+            </div>
+          )}
+
+          {providers.length > 0 && (
+            <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5">
+              <div className="mb-2 text-[11px] font-semibold text-slate-300">Fontes de dados</div>
+              <div className="grid grid-cols-2 gap-2">
+                {providers.map((provider) => {
+                  const checked = enabledProviderIds.includes(provider.id);
+                  return (
+                    <label
+                      key={provider.id}
+                      title={provider.description}
+                      className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-[11px] ${
+                        provider.enabled
+                          ? "cursor-pointer border-slate-700 text-slate-200"
+                          : "cursor-not-allowed border-slate-800 text-slate-500"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!provider.enabled}
+                        onChange={(e) => {
+                          setEnabledProviderIds((current) =>
+                            e.target.checked
+                              ? [...current, provider.id]
+                              : current.filter((id) => id !== provider.id)
+                          );
+                        }}
+                        className="accent-sky-400"
+                      />
+                      <span>{provider.name}</span>
+                    </label>
+                  );
+                })}
               </div>
             </div>
           )}
